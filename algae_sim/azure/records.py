@@ -12,6 +12,7 @@ import json
 from typing import Any
 
 from algae_sim.pipeline.parse import EnvironmentRow, OdRow, Rejected, Row, parse_line
+from algae_sim.pipeline.store import content_hash
 
 DATABASE_DEFAULT = "algae"
 
@@ -21,7 +22,10 @@ _CONTEXT = [
     ("hold_number", "int"),
     ("hold_elapsed_h", "real"),
 ]
-_PROVENANCE = [("batch_id", "string"), ("ingested_at", "datetime")]
+# content_hash is the same fingerprint the local store uses, so a reused sequence
+# number carrying different data can be found here too (SequenceConflicts below).
+_PROVENANCE = [("content_hash", "string"), ("batch_id", "string"), ("ingested_at", "datetime")]
+_BATCH_PROVENANCE = _PROVENANCE[1:]
 
 # table name -> [(column, KQL type)], in table order.
 TABLES: dict[str, list[tuple[str, str]]] = {
@@ -59,14 +63,14 @@ TABLES: dict[str, list[tuple[str, str]]] = {
         ("reason", "string"),
         ("detail", "string"),
         ("text", "string"),
-        *_PROVENANCE,
+        *_BATCH_PROVENANCE,
     ],
     "Batches": [
         ("blob_name", "string"),
         ("lines", "int"),
         ("rows", "int"),
         ("rejected", "int"),
-        *_PROVENANCE,
+        *_BATCH_PROVENANCE,
     ],
 }
 
@@ -98,7 +102,7 @@ def record(row: Row, batch: str, ingested_at: str) -> tuple[str, dict[str, Any]]
     """(table, record) for one clean row."""
     base = {"device_id": row.device_id, "sequence": row.sequence,
             "timestamp": row.timestamp, **_context(row)}
-    provenance = {"batch_id": batch, "ingested_at": ingested_at}
+    provenance = {"content_hash": content_hash(row), "batch_id": batch, "ingested_at": ingested_at}
     if isinstance(row, EnvironmentRow):
         return "Environment", {
             **base,
@@ -180,7 +184,9 @@ def schema_kql(database: str = DATABASE_DEFAULT) -> str:
     out += [
         "// One row per message: resends and replays land twice in the raw tables,",
         "// and these views keep the first copy of each (device_id, sequence), the",
-        "// same rule as the local SQLite store.",
+        "// same rule as the local SQLite store. A later copy with *different*",
+        "// content is not a resend: SequenceConflicts() lists those, as the local",
+        "// store's sequence_conflict quarantine does.",
     ]
     for table in ("Environment", "Od"):
         out += [
@@ -191,7 +197,7 @@ def schema_kql(database: str = DATABASE_DEFAULT) -> str:
             "}",
             "",
         ]
-    out += [_HOLD_SUMMARY, "", _PIPELINE_HEALTH, ""]
+    out += [_HOLD_SUMMARY, "", _SEQUENCE_CONFLICTS, "", _PIPELINE_HEALTH, ""]
     return "\n".join(out)
 
 
@@ -230,12 +236,28 @@ HoldSummary() {
     | order by hold_number asc, device_id asc
 }"""
 
-_PIPELINE_HEALTH = """// Batches, lines, rejections, and how many duplicates the views removed.
+_SEQUENCE_CONFLICTS = """// A (device_id, sequence) seen with more than one content: the device
+// reused a sequence number. The Clean views keep the first copy; this shows the rest.
+.create-or-alter function
+with (folder="report", docstring="Sequence numbers reused with different content")
+SequenceConflicts() {
+    union withsource=table_name Environment, Od
+    | where isnotempty(content_hash)
+    | summarize copies = count(), versions = dcount(content_hash),
+                first_ingested = min(ingested_at), last_ingested = max(ingested_at)
+      by table_name, device_id, sequence
+    | where versions > 1
+    | order by device_id asc, sequence asc
+}"""
+
+_PIPELINE_HEALTH = """// Batches, lines, rejections, duplicates removed, reused sequences.
 .create-or-alter function with (folder="report", docstring="Pipeline health counters")
 PipelineHealth() {
     let stored = toscalar(Environment | count) + toscalar(Od | count);
     let unique = toscalar(EnvironmentClean | count) + toscalar(OdClean | count);
+    let conflicts = toscalar(SequenceConflicts() | count);
     Batches
     | summarize batches = dcount(batch_id), lines = sum(lines), rejected = sum(rejected)
-    | extend rows_stored = stored, unique_messages = unique, duplicates_removed = stored - unique
+    | extend rows_stored = stored, unique_messages = unique, duplicates_removed = stored - unique,
+             sequence_conflicts = conflicts
 }"""
