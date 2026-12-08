@@ -63,9 +63,15 @@ STATE_FILE = "device.pickle"
 CAPTURE_FILE = "telemetry.jsonl"
 TICK_S = 0.05
 PERSIST_EVERY_S = 1.0
-# One clock move may cover at most this much device time. Holds end at
-# MAX_HOLD_H anyway; this refuses absurd requests before they reach the lock.
+# Bounds on lockstep clock moves. Device time never runs backwards, so a typo'd
+# jump (to the year 3000, say) could never be undone; these refuse such requests.
+# * While a hold is running, one move may cover at most MAX_ADVANCE.
+# * When every reactor is idle, a move only needs to stay within MAX_AHEAD_OF_WALL
+#   of the real date. Device time on an idle bank means nothing, and a lockstep
+#   device left idle for weeks must still let the next campaign catch it up
+#   (a fixed 30-day cap here refused every campaign after a month of idleness).
 MAX_ADVANCE = timedelta(days=30)
+MAX_AHEAD_OF_WALL = timedelta(days=366)
 
 ERROR_STATUS = {
     "unknown_reactor": HTTPStatus.NOT_FOUND,
@@ -158,9 +164,15 @@ class DeviceService:
                 "device_free_running",
                 "device time runs on its own in paced mode; wait for it instead",
             )
-        if to - self.core.now > MAX_ADVANCE:
+        if to - datetime.now(UTC) > MAX_AHEAD_OF_WALL:
             raise DeviceError(
-                "bad_request", f"advance at most {MAX_ADVANCE.days} days of device time at once"
+                "bad_request",
+                f"device time may run at most {MAX_AHEAD_OF_WALL.days} days ahead of today",
+            )
+        if self.core.holding() and to - self.core.now > MAX_ADVANCE:
+            raise DeviceError(
+                "bad_request",
+                f"advance at most {MAX_ADVANCE.days} days of device time at once during a hold",
             )
         now = self.core.advance_to(to)
         # Clock moves are frequent; save at most once a second (commands save at once).

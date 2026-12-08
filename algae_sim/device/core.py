@@ -227,6 +227,10 @@ class DeviceCore:
 
     # -- clock ---------------------------------------------------------------------
 
+    def holding(self) -> bool:
+        """True while any reactor's hold is still running (not expired or released)."""
+        return any(not (b.expired or b.released) for b in self.batches.values())
+
     def advance_to(self, when: datetime) -> datetime:
         """Move device time forward to ``when`` (never backwards), stepping every reactor."""
         if when > self.now:

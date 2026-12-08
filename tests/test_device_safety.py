@@ -128,10 +128,25 @@ def test_clock_moves_past_the_maximum_hold_cost_nothing_more(core):
     assert core.batches["reactor-1"].reactor.elapsed_s == steps
 
 
-def test_service_refuses_an_absurd_clock_advance():
+def test_service_refuses_a_month_long_jump_during_a_hold():
     service = DeviceService(DeviceSettings(), start_time=START)
-    with pytest.raises(DeviceError, match="at most"):
-        service.advance(START + timedelta(days=365))
+    hold(service.core)
+    with pytest.raises(DeviceError, match="during a hold"):
+        service.advance(START + timedelta(days=31))
+
+
+def test_an_idle_device_left_for_months_still_catches_up():
+    # Lockstep: the device only moves when AutoLab moves it. After a quiet month
+    # the next campaign's first sync is a long jump, and that must be allowed.
+    service = DeviceService(DeviceSettings(), start_time=START)
+    later = START + timedelta(days=90)
+    assert service.advance(later) == later
+
+
+def test_service_refuses_a_jump_far_into_the_future_even_when_idle():
+    service = DeviceService(DeviceSettings(), start_time=START)
+    with pytest.raises(DeviceError, match="ahead of today"):
+        service.advance(datetime(3000, 1, 1, tzinfo=UTC))
 
 
 # -- service errors ---------------------------------------------------------------
