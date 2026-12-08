@@ -15,6 +15,7 @@ pytest.importorskip("sila2")
 
 from sila2.client import SilaClient
 from sila2.framework.errors.defined_execution_error import DefinedExecutionError
+from sila2.framework.errors.sila_connection_error import SilaConnectionError
 
 from algae_sim.device.core import DeviceSettings
 from algae_sim.device.service import DeviceService
@@ -167,14 +168,15 @@ def test_device_serve_opens_a_sila_front_door(tmp_path):
     http_port, sila_port = free_port(), free_port()
     proc = subprocess.Popen(
         [sys.executable, "-m", "algae_sim", "device", "serve", "--port", str(http_port),
-         "--sila-port", str(sila_port), "--state", str(tmp_path)],
+         "--sila-port", str(sila_port), "--state", str(tmp_path)],  # TLS by default
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     try:
         for line in proc.stdout:
             if "SiLA 2 server" in line:
                 break
-        client = SilaClient("127.0.0.1", sila_port, insecure=True)
+        ca = (tmp_path / "sila-tls" / "server.crt").read_bytes()
+        client = SilaClient("127.0.0.1", sila_port, root_certs=ca)
         client.CultureControl.ApplySetpoints("reactor-1", "c1", "e1", "alice", *SETPOINTS)
         held = client.ReactorMonitoring.GetTelemetry("reactor-1")
         assert held.ElapsedHours == 0.0
@@ -184,3 +186,32 @@ def test_device_serve_opens_a_sila_front_door(tmp_path):
     # The hold went through the device's own persistence, so a restart restores it.
     restored = DeviceService(DeviceSettings(), state_dir=tmp_path)
     assert restored.core.status()["reactors"]["reactor-1"]["owner"] == "alice"
+
+
+def test_tls_credentials_survive_a_restart(tmp_path):
+    """Same key, certificate and UUID next time, so clients needn't re-trust it."""
+    from algae_sim.sila import tls
+
+    first = tls.load_or_create(tmp_path, "127.0.0.1")
+    again = tls.load_or_create(tmp_path, "127.0.0.1")
+    assert first == again
+    assert (tmp_path / tls.KEY_FILE).stat().st_mode & 0o077 == 0  # key: owner only
+
+
+def test_tls_server_accepts_a_client_that_trusts_it_and_no_other(tmp_path):
+    from algae_sim.sila import tls
+
+    creds = tls.load_or_create(tmp_path, "127.0.0.1")
+    device = DeviceService(DeviceSettings(), start_time=START)
+    server = ReactorBankServer(device, server_uuid=creds.server_uuid)
+    port = free_port()
+    server.start("127.0.0.1", port, private_key=creds.private_key,
+                 cert_chain=creds.certificate, enable_discovery=False)
+    try:
+        trusted = SilaClient("127.0.0.1", port, root_certs=creds.certificate)
+        assert str(trusted.SiLAService.ServerUUID.get()) == creds.server_uuid
+        other = tls.load_or_create(tmp_path / "someone-else", "127.0.0.1").certificate
+        with pytest.raises(SilaConnectionError):  # TLS handshake fails: wrong certificate
+            SilaClient("127.0.0.1", port, root_certs=other)
+    finally:
+        server.stop()

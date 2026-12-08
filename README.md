@@ -81,6 +81,8 @@ uv run python scripts/sila_demo.py --port 50052   # in another terminal: feature
                                                   # RunCulture, two refusals by name
 ```
 
+The connection is TLS, as the standard expects: on first start the device makes a self-signed certificate and keeps it (`runs/sila-tls/`, or `STATE/sila-tls/` with `--state`), so it stays the same server to its clients across restarts.
+
 One reactor batch on its own, with a plot:
 
 ```sh
@@ -142,6 +144,6 @@ The injected faults in the demo config:
 3. ✅ AutoLab stage-6 culture controller: replicates, telemetry, QC, contamination screens, evidence ledger. Migrated to culture contract v2 (named variables, pH held by CO2 dosing, CO2 metered).
 4. ✅ The reactor as its own device process: an HTTP device service with persisted state; AutoLab survives a crash mid-culture and resumes the hold.
 5. ✅ Data pipeline: capture → move → parse → store → analyse, locally and on Azure (Blob Storage + Data Explorer, £0 on the free tier); the cloud report matches the local one for all 45 holds ([details](docs/data-pipeline.md)).
-6. ✅ SiLA 2 server for the reactor bank, alongside the HTTP API on the same device ([details](docs/architecture.md#sila-2-front-door-roadmap-item-6)). Next: TLS, and SiLA's LockController in place of the owner parameter.
+6. ✅ SiLA 2 server for the reactor bank over TLS, alongside the HTTP API on the same device ([details](docs/architecture.md#sila-2-front-door-roadmap-item-6)).
 
 The code was written by AI coding agents under my direction; I designed the system, set the requirements, and reviewed and tested every change. Working agreement for contributors and AI assistants: [AGENTS.md](AGENTS.md).

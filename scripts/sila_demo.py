@@ -2,8 +2,11 @@
 
 Start a device with a SiLA front door, then run this in another terminal:
 
-    uv run python -m algae_sim device serve --sila-port 50052
+    uv run python -m algae_sim device serve --speed 3600 --sila-port 50052
     uv run python scripts/sila_demo.py --port 50052
+
+The connection is TLS: the device made a self-signed certificate on first start
+(runs/sila-tls/server.crt without --state), and the demo trusts exactly that one.
 
 It lists the server's Features, starts a 12-hour culture with the observable
 RunCulture command and prints its progress, then shows the device refusing a
@@ -16,6 +19,7 @@ from __future__ import annotations
 import argparse
 import time
 import uuid
+from pathlib import Path
 
 from sila2.client import SilaClient
 from sila2.framework.errors.defined_execution_error import DefinedExecutionError
@@ -26,9 +30,16 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=50052)
     parser.add_argument("--hours", type=float, default=12.0)
+    parser.add_argument("--ca", type=Path, default=Path("runs/sila-tls/server.crt"),
+                        help="the device's certificate to trust")
+    parser.add_argument("--insecure", action="store_true",
+                        help="for a device started with --sila-insecure")
     args = parser.parse_args()
 
-    client = SilaClient(args.host, args.port, insecure=True)
+    if args.insecure:
+        client = SilaClient(args.host, args.port, insecure=True)
+    else:
+        client = SilaClient(args.host, args.port, root_certs=args.ca.read_bytes())
     print(f"connected to {client.SiLAService.ServerName.get()}")
     for feature in client.SiLAService.ImplementedFeatures.get():
         print(f"  feature {feature}")

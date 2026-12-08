@@ -102,10 +102,11 @@ AutoLab adapter ──HTTP──▶ HTTP handler (device/service.py)            
 
 **Choices.**
 - *A second front door, not a gateway to the HTTP service:* one hop fewer and no second set of failure modes. On real hardware the SiLA server would sit on the instrument PC in the same way.
-- *Owner as a parameter, not SiLA's LockController:* it keeps the device's existing ownership rule exact. LockController (a lock identifier sent as metadata) is the standard way and the next step.
+- *Owner as a parameter, not SiLA's LockController:* LockController locks the whole server for one client. This bank is shared one reactor at a time (two experiments on two reactors at once is normal), so a server-wide lock is the wrong granularity. The per-reactor owner is the device's existing rule, kept exact.
+- *TLS by default, with credentials that persist:* the SDK can generate a self-signed certificate, but a new one at every start, which would make every client re-trust the server after each restart. `sila/tls.py` makes the key, certificate and server UUID once and keeps them (key readable by its owner only). `--sila-cert`/`--sila-key` take a lab's own; `--sila-insecure` is for development.
 - *Units in descriptions, not constrained types:* the device already validates ranges and names the variable in its error.
 
-**Limits.** Plaintext on loopback only, with discovery off; the SiLA standard expects TLS, which comes before any network use. The Feature definitions are Draft maturity and haven't been checked by another SiLA implementation.
+**Limits.** No authentication: TLS proves which server a client is talking to, not who the client is, so the device still listens on loopback unless `--allow-remote`, and SiLA discovery stays off. The self-signed certificate lasts 364 days. The Feature definitions are Draft maturity and haven't been checked by another SiLA implementation.
 
 ## The data pipeline (roadmap item 5, local version)
 

@@ -19,7 +19,7 @@ autolab = ["autonomous-lab>=0.5"]
 plot = ["matplotlib>=3.9,<4"]
 # SiLA 2 front door for the device (algae_sim/sila). Exact pin: the generated
 # feature code in algae_sim/sila/generated must match the SDK that made it.
-sila = ["sila2==0.14.0"]
+sila = ["sila2[cryptography]==0.14.0"]  # cryptography: self-signed TLS certificates
 azure = [
     "azure-identity>=1.27.0",
     "azure-kusto-data>=6.0.4",

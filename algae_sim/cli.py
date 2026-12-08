@@ -49,7 +49,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     serve.add_argument(
         "--sila-port", type=int, default=None,
-        help="also serve the device over SiLA 2 on this port (needs the sila extra)",
+        help="also serve the device over SiLA 2 on this port, with TLS (needs the sila extra)",
+    )
+    serve.add_argument(
+        "--sila-tls", type=Path, default=None,
+        help="where the SiLA server's self-signed key, certificate and UUID are kept "
+             "(default: STATE/sila-tls, or runs/sila-tls without --state)",
+    )
+    serve.add_argument("--sila-cert", type=Path, default=None, help="use this PEM certificate")
+    serve.add_argument("--sila-key", type=Path, default=None, help="use this PEM private key")
+    serve.add_argument(
+        "--sila-insecure", action="store_true",
+        help="serve SiLA 2 without encryption (development only; breaks the SiLA standard)",
     )
     status = device_sub.add_parser("status", help="print a running device's status")
     status.add_argument("--url", default="http://127.0.0.1:8750")
@@ -155,8 +166,9 @@ def device_main(args: argparse.Namespace) -> None:
     )
 
     sila = None
+    sila_note = ""
     if args.sila_port is not None:
-        sila = _start_sila(service, args.host, args.sila_port)
+        sila, sila_note = _start_sila(service, args)
 
     def ready(server: object) -> None:
         host, port = server.server_address[:2]  # type: ignore[attr-defined]
@@ -167,8 +179,7 @@ def device_main(args: argparse.Namespace) -> None:
             flush=True,
         )
         if sila is not None:
-            print(f"SiLA 2 server on {args.host}:{args.sila_port} (plaintext, no discovery)",
-                  flush=True)
+            print(f"SiLA 2 server on {args.host}:{args.sila_port}  {sila_note}", flush=True)
 
     import signal
 
@@ -188,16 +199,35 @@ def device_main(args: argparse.Namespace) -> None:
             sila.stop()
 
 
-def _start_sila(service: object, host: str, port: int) -> object:
-    """Start the SiLA 2 front door on the same device (same rules, same state)."""
+def _start_sila(service: object, args: argparse.Namespace) -> tuple[object, str]:
+    """Start the SiLA 2 front door on the same device (same rules, same state).
+
+    TLS by default, as the SiLA standard expects. Network discovery stays off:
+    --host is loopback unless --allow-remote, and discovery would advertise it.
+    """
     try:
+        from algae_sim.sila import tls
         from algae_sim.sila.server import ReactorBankServer
     except ImportError as exc:
         raise SystemExit("SiLA 2 needs the sila extra: uv sync --extra sila") from exc
-    server = ReactorBankServer(service)  # type: ignore[arg-type]
-    # Plaintext and no network discovery: --host is loopback unless --allow-remote.
-    server.start_insecure(host, port, enable_discovery=False)
-    return server
+    host, port = args.host, args.sila_port
+    if args.sila_insecure:
+        server = ReactorBankServer(service)  # type: ignore[arg-type]
+        server.start_insecure(host, port, enable_discovery=False)
+        return server, "plaintext (--sila-insecure), no discovery"
+    if (args.sila_cert is None) != (args.sila_key is None):
+        raise SystemExit("--sila-cert and --sila-key go together")
+    if args.sila_cert is not None:
+        key, cert = args.sila_key.read_bytes(), args.sila_cert.read_bytes()
+        server = ReactorBankServer(service)  # type: ignore[arg-type]
+        server.start(host, port, private_key=key, cert_chain=cert, enable_discovery=False)
+        return server, f"TLS with {args.sila_cert}, no discovery"
+    folder = args.sila_tls or (args.state / "sila-tls" if args.state else Path("runs/sila-tls"))
+    creds = tls.load_or_create(folder, host)
+    server = ReactorBankServer(service, server_uuid=creds.server_uuid)  # type: ignore[arg-type]
+    server.start(host, port, private_key=creds.private_key, cert_chain=creds.certificate,
+                 enable_discovery=False)
+    return server, f"TLS, clients trust {folder / tls.CERT_FILE}, no discovery"
 
 
 def pipeline_main(args: argparse.Namespace) -> None:

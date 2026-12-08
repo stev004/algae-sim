@@ -27,7 +27,7 @@
 
 ## 2026-12-08 — SiLA 2 server, and four fixes found while writing the Anatomy guide
 
-**SiLA 2** (Steven's go-ahead, 2026-12-08). The device can now also be driven as a SiLA 2 server: `device serve --sila-port N`, three Features over the same `DeviceService.handle`, SDK `sila2==0.14.0` (the current release, checked on PyPI) in a new optional `sila` extra; the core stays standard-library only. Tested with the SDK's own client, including the CLI path and persistence across a restart. See [architecture](architecture.md#sila-2-front-door-roadmap-item-6). Next: TLS, then LockController.
+**SiLA 2** (Steven's go-ahead, 2026-12-08). The device can now also be driven as a SiLA 2 server: `device serve --sila-port N`, three Features over the same `DeviceService.handle`, SDK `sila2==0.14.0` (the current release, checked on PyPI) in a new optional `sila` extra; the core stays standard-library only. Tested with the SDK's own client, including the CLI path and persistence across a restart. TLS by default, with a self-signed certificate and server UUID kept across restarts. SiLA's LockController was considered and not used: it locks the whole server, while this bank is shared per reactor. See [architecture](architecture.md#sila-2-front-door-roadmap-item-6).
 
 **Fixes** (branch `code-fixes`, each with a test that failed first):
 - *Remote client:* a reused keep-alive connection that got no reply, followed by a refused reconnect, was reported `Unreachable`, which AutoLab treats as retry-safe, although the first request may have reached the device. It now stays ambiguous, and the error counts real HTTP requests.
