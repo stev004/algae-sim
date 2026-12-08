@@ -60,6 +60,18 @@ Nitrogen and phosphorus limitation with a Droop cell-quota model, switched on pe
 
 The values were chosen on 2026-12-08, before the nutrient check ran (rules: [validation-nutrients.md](validation-nutrients.md)). Worth reading through the OU library to replace them: Al Ketife, Judd & Znad 2016, doi:10.1016/j.ces.2016.07.042 (a *C. vulgaris* N, P and luxury-P model).
 
+## Microplate (`plate/`), illustrative
+
+A 96-well plate in an incubator, for the medium screen in [the plan](plans/liquid-handling.md). It reuses the growth and nutrient models; what differs is geometry, water and the reader.
+
+- **Light path = liquid height:** volume ÷ well floor area (32.2 mm², a typical flat-bottom well), so 200 µL is about 6.2 mm against the reactor's 5 cm. Self-shading uses it, and it shrinks as water evaporates.
+- **Evaporation:** 1 µL/day inside, 5 µL/day in the 36 edge wells. Illustrative: real rates depend on lid, seal, humidity and incubator. Water leaves; cells and nutrients stay, so concentrations rise.
+- **Declared, not modelled:** the medium is buffered at pH 7.5 and carbon is not limiting. The Pinto check ([validation-nutrients.md](validation-nutrients.md)) suggests carbon supply may cap unsparged cultures, so dense wells here (absorbance at the reader's ceiling by day 2 at high nitrate) are likely optimistic.
+- **Pipetting:** delivered = commanded × (1 + bias) × (1 + CV·ε), with CV = 1 % + 0.1 µL/volume (5 % at 2 µL, 1.1 % at 100 µL), typical of manufacturer specs. Faults: a missed aspiration delivers nothing; a contaminated well loses 15 % of its cells per hour from day 1. The plate logs commanded and delivered volume for every dispense; only delivered volume changes the well.
+- **Reader:** vertical absorbance A = 0.04 + 3.2 × X (g/L) × path (cm) + noise (σ 0.003), saturating at 3.5. It reports the raw value, not a 1 cm equivalent.
+  - **Evaporation alone doesn't change a vertical read.** X × path is cells per unit floor area, and that stays the same as water leaves.
+  - **Edge wells still differ, through biology:** concentrated cells shade each other more and see more concentrated nutrients. In the demo, edge wells read about 4 % lower than inner wells on day 4 at the same nitrate.
+
 ## Instruments, control and energy
 
 - **Temperature sensor**: Gaussian noise (σ 0.05 °C), 0.1 °C resolution, optional calibration offset and dropout probability.
