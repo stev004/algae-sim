@@ -60,6 +60,32 @@ Nitrogen and phosphorus limitation with a Droop cell-quota model, switched on pe
 
 The values were chosen on 2026-12-08, before the nutrient check ran (rules: [validation-nutrients.md](validation-nutrients.md)). Worth reading through the OU library to replace them: Al Ketife, Judd & Znad 2016, doi:10.1016/j.ces.2016.07.042 (a *C. vulgaris* N, P and luxury-P model).
 
+## Carbon supply (`carbon_supply.py`), off by default
+
+Inorganic-carbon limitation for cultures that get CO₂ from gas exchange rather than dosing, switched on per culture. With it off, the model is exactly as above (pinned by a test). Built to test whether air-only aeration capped Pinto 2026's cultures ([validation-carbon.md](validation-carbon.md)).
+
+- **Pool:** one dissolved inorganic carbon (DIC) pool, split into CO₂(aq), HCO₃⁻ and CO₃²⁻ at the culture's pH and temperature. At pH 7.25 and 25 °C about 11 % is CO₂(aq).
+- **Supply:** gas-liquid transfer kLa·(C* − CO₂(aq)), with C* from Henry's law at the gas's CO₂ partial pressure (about 14 µM for air at 25 °C). kLa and the gas are per vessel (`GasExchange`), so a plate well only needs different numbers. When the reactor doses CO₂, the dosed gas joins the pool (assumed fully dissolved) and transfer to the air takes the excess away.
+- **Demand:** 1.83 g CO₂ per g of gross production; losses (maintenance respiration) return it. Pool carbon plus biomass carbon changes only by transfer and dosing (tested).
+- **Limit:** f_C = CO₂/(K + CO₂). Carbon and light co-limit photosynthesis, so f_C caps the light response layer by layer, ⟨min(f_I(z), f_C)⟩, rather than multiplying it (Farquhar, von Caemmerer & Berry 1980, doi:10.1007/BF00386231, the leaf model's carbon- vs light-limited minimum; Yoshida 2023 saw the same transition in *Chlorella*). Nitrogen still multiplies, since a Droop quota scales the whole cell's capacity.
+- **pH:** set elsewhere. With CO₂ dosing, by `carbon.py` as before; with `ph_control="titrant"`, held at the setpoint by an acid/base that adds no carbon (idealised); with `"none"`, drifting by `carbon.py` with no dosing. pH is not computed from DIC and alkalinity.
+
+| Parameter | Value | Source | Confidence |
+|---|---|---|---|
+| Henry's constant, K₁, K₂ | 0.0340 mol/L/atm, pK₁ 6.352, pK₂ 10.329 at 25 °C, temperature-dependent | Plummer & Busenberg 1982, *Geochim. Cosmochim. Acta* 46:1011, doi:10.1016/0016-7037(82)90056-4: fitted equations, 0–90 °C, zero ionic strength | High for fresh water; activity corrections (about 0.1 pK in this medium) ignored |
+| Gas CO₂ | 420 ppm, 1 atm | Air, 2020s | High |
+| K (half-saturation on CO₂(aq)) | 6.4 µM | Yoshida et al. 2023, *Algal Res.* 69:102934, doi:10.1016/j.algal.2022.102934 (CC BY): Monod fit to *C. sorokiniana* photosynthesis vs CO₂(aq), 37 °C, 830 µmol/m²/s. They argue *Chlorella* uses mainly CO₂ at neutral pH, and that Monod is a simplification useful for engineering | Low–medium: close relative, short-term photosynthesis not growth, high light. Goldman & Graham 1981, doi:10.1128/aem.41.1.60-70.1981, report *C. vulgaris* reaching maximum growth at air CO₂ in batch; their constants weren't readable |
+| CO₂ per g biomass | 1.83 g/g | As in `carbon.py` (Chisti 2007) | High, ±20 % with N status |
+| kLa(CO₂), Pinto's vessel | **9 /h**, range **4.5–18 /h** | Estimated, not measured; see below | Low |
+
+**kLa for Pinto's vessel.** Not reported. Known: 3 L working volume in a 7 L vessel, 1 vvm air (3 L/min) through a ring sparger, a six-blade Rushton turbine at 150 rpm with a 0.39 m/s tip speed (so a 5.0 cm impeller). Assumed: vessel diameter 15–18 cm (not reported), ungassed power number 5. Then P/V ≈ 8 W/m³ and superficial gas velocity 2.0–2.8 mm/s.
+- Van't Riet 1979, *Ind. Eng. Chem. Process Des. Dev.* 18:357, doi:10.1021/i260071a005 (correlations as quoted in reviews; original not read): kLa(O₂) = 0.026(P/V)^0.4·v_s^0.5 s⁻¹ for coalescing media gives 9.5–11.4 /h; 0.002(P/V)^0.7·v_s^0.2 for non-coalescing gives 8.8–9.4 /h.
+- At this power the impeller is almost certainly flooded (gas flow number 0.16), so the vessel behaves partly like a bubble column. A commonly quoted coalescing bubble-column correlation, 0.32·v_s^0.7 s⁻¹ (Heijnen & Van't Riet 1984, *Chem. Eng. J.* 28:B21; not read), gives 15–19 /h, an upper estimate for a liquid only about 15 cm deep.
+- CO₂ transfers at 0.89 × the O₂ coefficient (Royce & Thornhill 1991, *AIChE J.* 37:1680, doi:10.1002/aic.690371111).
+- **Central 9 /h** (CO₂, from the stirred-tank correlations); **range 4.5–18 /h**, a factor of two either way, which covers the bubble-column estimate, the unknown diameter, gassed power and the correlations' usual scatter. Chosen 2026-12-08 before the check ran; the range is for a sensitivity diagnostic only.
+
+**Assumptions in the check, not parameters:** the medium starts at Pinto's 500 mg/L NaHCO₃ (5.95 mM DIC); pH is held at 7.25 by a titrant that adds no carbon; all losses are respiration and return CO₂.
+
 ## Instruments, control and energy
 
 - **Temperature sensor**: Gaussian noise (σ 0.05 °C), 0.1 °C resolution, optional calibration offset and dropout probability.
@@ -97,5 +123,5 @@ Values are literature-typical for *Chlorella vulgaris*, pooled across strains an
 - **Temperature in a stressed reactor.** Serra-Maia et al. 2016, *Algal Res.* 18:352, doi:10.1016/j.algal.2016.06.016: strain CCAP 211/11B in a bubble-column photobioreactor peaked near 23 °C and stopped growing by 30 °C. The authors attribute this to reactor stress (high oxygen, mortality), since cells in gentler conditions survived 35 °C. Their measured carbon content, 48.5–53 % of dry weight, supports the CO₂ value.
 - **Cross-check, other species.** Bernard & Rémond 2012, doi:10.1016/j.biortech.2012.07.022, fit 5.2 / 38.7 / 45.8 °C for a high-temperature *C. pyrenoidosa* strain.
 
-**Not modelled:** nitrogen limitation, dissolved oxygen, mixing. Self-shading uses a single PAR-averaged extinction coefficient, not a spectral model.
+**Not modelled:** dissolved oxygen, mixing. (Nitrogen, phosphorus and carbon supply are optional; see above.) Self-shading uses a single PAR-averaged extinction coefficient, not a spectral model.
 - **Illustrative, no source sought:** the carbonate buffer, air-equilibrium pH, heat-stress loss, thermal and instrument values.
