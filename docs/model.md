@@ -39,6 +39,27 @@ pH is a setpoint the device holds by dosing CO₂; CO₂ used is measured, not c
 
 A real carbonate system is non-linear and depends on alkalinity; this single buffer coefficient is a teaching simplification.
 
+## Nutrients (`nutrients.py`), off by default
+
+Nitrogen and phosphorus limitation with a Droop cell-quota model, switched on per culture. With it off, the model is exactly as above; a test pins the outputs. With it on, the logistic cap Xmax is switched off, since it was a stand-in for nutrient limits.
+
+- **Uptake:** Michaelis-Menten on the external concentration, slowing as the cell fills: v = V_max · S/(K + S) · (Q_max − Q)/(Q_max − Q_min).
+- **Growth:** set by the internal quota, f(Q) = (1 − Q_min/Q)/(1 − Q_min/Q_max). That is 1 at Q_max, so μmax keeps its meaning, and 0 at Q_min. The scarcer nutrient limits (Liebig).
+- **Growth dilutes the quota;** dying cells take their quota with them. Element mass is conserved (tested).
+- **Inoculum:** starts at full quotas (grown nutrient-replete) with no medium carried over, unless set otherwise.
+
+| Parameter | Value | Source | Confidence |
+|---|---|---|---|
+| Q_min,N | 0.03 g N/g dw | Adesanya et al. 2014, doi:10.1016/j.biortech.2014.01.032, *C. vulgaris* CCAP 211/11B; read only as quoted in Bekirogullari et al. 2020, doi:10.1016/j.biotechadv.2020.107609, Table 6 | Medium: right species and strain, secondary source |
+| Q_max,N | 0.125 g N/g dw | Wágner et al. 2016, *Water Res.* 103:485, doi:10.1016/j.watres.2016.07.026: 0.09 g N/g COD (1 L batches) ÷ 0.72 g dw/g COD (same paper). The highest quota observed, not a Droop fit; 24 L batches gave 0.18 | Low–medium: a *C. sorokiniana*-dominated culture |
+| V_max,N | 0.125 g N/g dw/h (3.0 /day) | Wágner 2016, k_NO 2.13 /day per g COD ÷ 0.72 | Low: units ambiguous in the paper. *C. vulgaris*'s growth-coupled consumption (Kuhfuß 2022) implies about 0.18 /day, but that is a lower bound, not uptake capacity |
+| K_N | 6.9 mg N/L | Wágner 2016, nitrate uptake | Low–medium; published constants for *Chlorella* span about 0.03–34 mg N/L |
+| Q_min,P / Q_max,P | 0.0029 / 0.026 g P/g dw | Wágner 2016, 1 L batches, ÷ 0.72 | Low–medium |
+| V_max,P | 0.28 g P/g dw/h (6.7 /day) | Wágner 2016, k_PO4 4.84 /day per g COD ÷ 0.72 | Low: same unit ambiguity |
+| K_P | 4.7 mg P/L | Wágner 2016 | Low–medium |
+
+The values were chosen on 2026-12-08, before the nutrient check ran (rules: [validation-nutrients.md](validation-nutrients.md)). Worth reading through the OU library to replace them: Al Ketife, Judd & Znad 2016, doi:10.1016/j.ces.2016.07.042 (a *C. vulgaris* N, P and luxury-P model).
+
 ## Instruments, control and energy
 
 - **Temperature sensor**: Gaussian noise (σ 0.05 °C), 0.1 °C resolution, optional calibration offset and dropout probability.
