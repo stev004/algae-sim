@@ -10,6 +10,9 @@
 * <f_I(I(z))>: self-shading. Light fades with depth by Beer-Lambert,
   I(z) = I0 * exp(-k * X * z), and the light response is averaged over the light
   path, so a dense culture grows as if most cells sat in the dark.
+* optional carbon supply (``algae_sim.carbon_supply``): f_I is capped layer by
+  layer at the carbon response, <min(f_I(I(z)), f_C)>, because carbon and light
+  co-limit the same photosynthesis.
 * f_pH: the pH response, passed in as ``ph_response`` (see ``algae_sim.carbon``);
   1.0 means pH is not modelled.
 * logistic term: crude stand-in for nutrient limits.
@@ -92,16 +95,33 @@ SHADING_LAYERS = 16  # midpoint layers across the light path; tests check accura
 
 
 def shaded_light_factor(
-    intensity_umol_m2_s: float, biomass_g_per_l: float, p: GrowthParams
+    intensity_umol_m2_s: float,
+    biomass_g_per_l: float,
+    p: GrowthParams,
+    carbon_cap: float | None = None,
 ) -> float:
     """Light response averaged over the light path of a self-shading culture.
 
     Averages the light *response* layer by layer rather than responding to the
     average light: the response is curved, so surface cells can be over-lit while
     deep cells starve, and averaging the light first would hide both.
+
+    ``carbon_cap`` (0..1, from ``algae_sim.carbon_supply``) caps each layer's
+    response: carbon and light co-limit photosynthesis, so bright surface layers
+    can be carbon-limited while dim deep layers stay light-limited. None leaves
+    the original calculation untouched.
     """
     # k [m2/g] * X [g/L] * 1000 [L/m3] = attenuation per metre of culture.
     attenuation = p.extinction_m2_per_g * biomass_g_per_l * 1000.0
+    if carbon_cap is not None:
+        if attenuation * p.light_path_m < 1e-9:
+            return min(light_factor(intensity_umol_m2_s, p), carbon_cap)
+        dz = p.light_path_m / SHADING_LAYERS
+        return sum(
+            min(light_factor(intensity_umol_m2_s * math.exp(-attenuation * (i + 0.5) * dz), p),
+                carbon_cap)
+            for i in range(SHADING_LAYERS)
+        ) / SHADING_LAYERS
     if attenuation * p.light_path_m < 1e-9:
         return light_factor(intensity_umol_m2_s, p)
     dz = p.light_path_m / SHADING_LAYERS
@@ -118,6 +138,7 @@ def gross_rate_per_h(
     p: GrowthParams,
     ph_response: float = 1.0,
     nutrient_response: float | None = None,
+    carbon_response: float | None = None,
 ) -> float:
     """Specific growth rate before losses (1/h). Negative only above carrying capacity.
 
@@ -127,6 +148,9 @@ def gross_rate_per_h(
     ``nutrient_response`` (0..1, from ``algae_sim.nutrients``) replaces the
     logistic crowding term, which was a stand-in for nutrient limits; None keeps
     the original model exactly.
+
+    ``carbon_response`` (0..1, from ``algae_sim.carbon_supply``) caps the light
+    response layer by layer; None keeps the original model exactly.
     """
     if nutrient_response is None:
         crowding = 1.0 - biomass_g_per_l / p.carrying_capacity_g_per_l
@@ -135,7 +159,7 @@ def gross_rate_per_h(
     return (
         p.mu_max_per_h
         * temperature_factor(temperature_c, p)
-        * shaded_light_factor(intensity_umol_m2_s, biomass_g_per_l, p)
+        * shaded_light_factor(intensity_umol_m2_s, biomass_g_per_l, p, carbon_response)
         * ph_response
         * crowding
     )
@@ -153,10 +177,14 @@ def net_rate_per_h(
     growth = gross_rate_per_h(
         biomass_g_per_l, temperature_c, intensity_umol_m2_s, p, ph_response, nutrient_response
     )
-    loss = p.basal_loss_per_h + p.heat_stress_loss_per_h_per_c * max(
+    return growth - loss_rate_per_h(temperature_c, p)
+
+
+def loss_rate_per_h(temperature_c: float, p: GrowthParams) -> float:
+    """Specific loss rate (1/h): maintenance, plus heat stress above t_max."""
+    return p.basal_loss_per_h + p.heat_stress_loss_per_h_per_c * max(
         0.0, temperature_c - p.t_max_c
     )
-    return growth - loss
 
 
 def step_biomass(
