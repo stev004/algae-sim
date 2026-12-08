@@ -47,6 +47,10 @@ def _parser() -> argparse.ArgumentParser:
         "--capture", type=Path, default=None,
         help="append captured telemetry to DIR/telemetry.jsonl for the data pipeline",
     )
+    serve.add_argument(
+        "--sila-port", type=int, default=None,
+        help="also serve the device over SiLA 2 on this port (needs the sila extra)",
+    )
     status = device_sub.add_parser("status", help="print a running device's status")
     status.add_argument("--url", default="http://127.0.0.1:8750")
 
@@ -150,6 +154,10 @@ def device_main(args: argparse.Namespace) -> None:
         capture_dir=args.capture,
     )
 
+    sila = None
+    if args.sila_port is not None:
+        sila = _start_sila(service, args.host, args.sila_port)
+
     def ready(server: object) -> None:
         host, port = server.server_address[:2]  # type: ignore[attr-defined]
         restored = " (restored saved state)" if service.restored else ""
@@ -158,6 +166,9 @@ def device_main(args: argparse.Namespace) -> None:
             f" speed={service.speed:g}  device_time={service.core.now.isoformat()}{restored}",
             flush=True,
         )
+        if sila is not None:
+            print(f"SiLA 2 server on {args.host}:{args.sila_port} (plaintext, no discovery)",
+                  flush=True)
 
     import signal
 
@@ -172,6 +183,21 @@ def device_main(args: argparse.Namespace) -> None:
         serve(service, host=args.host, port=args.port, ready=ready)
     except KeyboardInterrupt:
         print("device stopped; state saved" if args.state else "device stopped", flush=True)
+    finally:
+        if sila is not None:
+            sila.stop()
+
+
+def _start_sila(service: object, host: str, port: int) -> object:
+    """Start the SiLA 2 front door on the same device (same rules, same state)."""
+    try:
+        from algae_sim.sila.server import ReactorBankServer
+    except ImportError as exc:
+        raise SystemExit("SiLA 2 needs the sila extra: uv sync --extra sila") from exc
+    server = ReactorBankServer(service)  # type: ignore[arg-type]
+    # Plaintext and no network discovery: --host is loopback unless --allow-remote.
+    server.start_insecure(host, port, enable_discovery=False)
+    return server
 
 
 def pipeline_main(args: argparse.Namespace) -> None:

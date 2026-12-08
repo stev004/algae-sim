@@ -25,6 +25,16 @@
 - **Later AutoLab stage 8 slices** are tracked in AutoLab's `STATE.md`, not here: seeded slot-to-group randomisation, and scheduling across campaigns. If one lands, algae-sim's side is to move the pin, rerun `benchmark run ... --arms optimiser random grid` (expect byte-identical observations), then rerun `--arms batch`.
 - **Optional model work, only on Steven's agreement:** a strain-specific temperature curve and a nitrogen limit, each checked against a dataset it wasn't fitted to. Also optional: a small real-hardware loop behind the same device contract.
 
+## 2026-12-08 — SiLA 2 server, and four fixes found while writing the Anatomy guide
+
+**SiLA 2** (Steven's go-ahead, 2026-12-08). The device can now also be driven as a SiLA 2 server: `device serve --sila-port N`, three Features over the same `DeviceService.handle`, SDK `sila2==0.14.0` (the current release, checked on PyPI) in a new optional `sila` extra; the core stays standard-library only. Tested with the SDK's own client, including the CLI path and persistence across a restart. See [architecture](architecture.md#sila-2-front-door-roadmap-item-6). Next: TLS, then LockController.
+
+**Fixes** (branch `code-fixes`, each with a test that failed first):
+- *Remote client:* a reused keep-alive connection that got no reply, followed by a refused reconnect, was reported `Unreachable`, which AutoLab treats as retry-safe, although the first request may have reached the device. It now stays ambiguous, and the error counts real HTTP requests.
+- *Device clock:* the audit's 30-day cap on one clock move refused every campaign on a lockstep device idle for over a month; the crash-and-resume test began failing on 2026-12-01 for that reason. The cap now applies only during a hold, plus a one-year-ahead-of-today limit against typos.
+- *Azure:* rows carry the local store's content hash; `SequenceConflicts()` lists sequence numbers reused with different content and `PipelineHealth()` counts them, instead of the views silently keeping the first copy. A live cluster needs `schema.kql` re-run.
+- *campaign.py:* searched 20–36 °C; now the culture config's 20–34 °C, pinned by a test.
+
 ## 2026-11-16 — External audit: safety fixes and corrected claims
 
 An audit written as if by a lab-automation lead reproduced real gaps. The fixes are on branch `audit-fixes`; the case study's section 6 lists them.

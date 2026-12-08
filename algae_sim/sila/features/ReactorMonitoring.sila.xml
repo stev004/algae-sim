@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Feature SiLA2Version="1.0" FeatureVersion="1.0" MaturityLevel="Draft" Originator="io.github.algaesim" Category="simulation"
+         xmlns="http://www.sila-standard.org" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://www.sila-standard.org https://gitlab.com/SiLA2/sila_base/raw/master/schema/FeatureDefinition.xsd">
+  <Identifier>ReactorMonitoring</Identifier>
+  <DisplayName>Reactor Monitoring</DisplayName>
+  <Description>What the device measures. Every value is a sensor reading or a device record; the simulator's true state is never exposed.</Description>
+  <Command>
+    <Identifier>GetTelemetry</Identifier>
+    <DisplayName>Get Telemetry</DisplayName>
+    <Description>The latest readings of one reactor's culture.</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>ReactorId</Identifier>
+      <DisplayName>Reactor ID</DisplayName>
+      <Description>Which reactor in the bank, e.g. reactor-1.</Description>
+      <DataType><Basic>String</Basic></DataType>
+    </Parameter>
+    <Response>
+      <Identifier>Temperature</Identifier>
+      <DisplayName>Temperature</DisplayName>
+      <Description>Measured temperature in degrees Celsius; NaN if the probe dropped out.</Description>
+      <DataType><Basic>Real</Basic></DataType>
+    </Response>
+    <Response>
+      <Identifier>Ph</Identifier>
+      <DisplayName>pH</DisplayName>
+      <Description>Measured pH; NaN if the probe dropped out.</Description>
+      <DataType><Basic>Real</Basic></DataType>
+    </Response>
+    <Response>
+      <Identifier>ElapsedHours</Identifier>
+      <DisplayName>Elapsed Hours</DisplayName>
+      <Description>Hours into the hold.</Description>
+      <DataType><Basic>Real</Basic></DataType>
+    </Response>
+    <Response>
+      <Identifier>EnergyKwh</Identifier>
+      <DisplayName>Energy</DisplayName>
+      <Description>Energy used by the hold so far, in kilowatt hours.</Description>
+      <DataType><Basic>Real</Basic></DataType>
+    </Response>
+    <Response>
+      <Identifier>Co2Grams</Identifier>
+      <DisplayName>CO2 Used</DisplayName>
+      <Description>CO2 dosed by the hold so far, in grams.</Description>
+      <DataType><Basic>Real</Basic></DataType>
+    </Response>
+    <Response>
+      <Identifier>ProtectionTripped</Identifier>
+      <DisplayName>Protection Tripped</DisplayName>
+      <Description>True if any protection trip is active.</Description>
+      <DataType><Basic>Boolean</Basic></DataType>
+    </Response>
+    <Response>
+      <Identifier>Faults</Identifier>
+      <DisplayName>Faults</DisplayName>
+      <Description>Active fault codes.</Description>
+      <DataType><List><DataType><Basic>String</Basic></DataType></List></DataType>
+    </Response>
+    <DefinedExecutionErrors>
+      <Identifier>UnknownReactor</Identifier>
+      <Identifier>NoCulture</Identifier>
+    </DefinedExecutionErrors>
+  </Command>
+  <Command>
+    <Identifier>ReadOd750</Identifier>
+    <DisplayName>Read OD750</DisplayName>
+    <Description>Take one optical density reading at 750 nm.</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>ReactorId</Identifier>
+      <DisplayName>Reactor ID</DisplayName>
+      <Description>Which reactor in the bank, e.g. reactor-1.</Description>
+      <DataType><Basic>String</Basic></DataType>
+    </Parameter>
+    <Response>
+      <Identifier>Od750</Identifier>
+      <DisplayName>OD750</DisplayName>
+      <Description>Optical density at 750 nm.</Description>
+      <DataType><Basic>Real</Basic></DataType>
+    </Response>
+    <Response>
+      <Identifier>Saturated</Identifier>
+      <DisplayName>Saturated</DisplayName>
+      <Description>True if the reading is at the top of the instrument's range.</Description>
+      <DataType><Basic>Boolean</Basic></DataType>
+    </Response>
+    <DefinedExecutionErrors>
+      <Identifier>UnknownReactor</Identifier>
+      <Identifier>NoCulture</Identifier>
+    </DefinedExecutionErrors>
+  </Command>
+  <Property>
+    <Identifier>DeviceTime</Identifier>
+    <DisplayName>Device Time</DisplayName>
+    <Description>The device's clock, ISO 8601. In paced mode it runs on its own; in lockstep mode only commands move it.</Description>
+    <Observable>No</Observable>
+    <DataType><Basic>String</Basic></DataType>
+  </Property>
+  <Property>
+    <Identifier>BankStatus</Identifier>
+    <DisplayName>Bank Status</DisplayName>
+    <Description>State of every reactor, updated about once a second.</Description>
+    <Observable>Yes</Observable>
+    <DataType><List><DataType><DataTypeIdentifier>ReactorStatus</DataTypeIdentifier></DataType></List></DataType>
+  </Property>
+  <DefinedExecutionError>
+    <Identifier>UnknownReactor</Identifier>
+    <DisplayName>Unknown Reactor</DisplayName>
+    <Description>The bank has no reactor with this ID.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>NoCulture</Identifier>
+    <DisplayName>No Culture</DisplayName>
+    <Description>This reactor has never had a hold, so there is nothing to measure.</Description>
+  </DefinedExecutionError>
+  <DataTypeDefinition>
+    <Identifier>ReactorStatus</Identifier>
+    <DisplayName>Reactor Status</DisplayName>
+    <Description>One reactor's state, owner and progress.</Description>
+    <DataType><Structure><Element><Identifier>ReactorId</Identifier><DisplayName>Reactor ID</DisplayName><Description>The reactor.</Description><DataType><Basic>String</Basic></DataType></Element><Element><Identifier>State</Identifier><DisplayName>State</DisplayName><Description>idle, holding, safe, expired or released.</Description><DataType><Basic>String</Basic></DataType></Element><Element><Identifier>Owner</Identifier><DisplayName>Owner</DisplayName><Description>Owner of the current or last hold; empty when idle.</Description><DataType><Basic>String</Basic></DataType></Element><Element><Identifier>ElapsedHours</Identifier><DisplayName>Elapsed Hours</DisplayName><Description>Hours into the current or last hold.</Description><DataType><Basic>Real</Basic></DataType></Element></Structure></DataType>
+  </DataTypeDefinition>
+</Feature>

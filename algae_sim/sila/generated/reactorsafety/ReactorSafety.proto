@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+import "SiLAFramework.proto";
+
+package sila2.io.github.algaesim.simulation.reactorsafety.v1;
+
+/* Make a reactor safe, and the operator's release. Anyone may make any reactor safe; only an operator should release one, after inspecting it. */
+service ReactorSafety {
+  /* Heater off, lights off, CO2 shut off. Works for any client, whoever owns the hold. */
+  rpc EnterSafeState (sila2.io.github.algaesim.simulation.reactorsafety.v1.EnterSafeState_Parameters) returns (sila2.io.github.algaesim.simulation.reactorsafety.v1.EnterSafeState_Responses) {}
+  /* Operator action, like the reset button on a cabinet: end the hold, clear latched trips and free the reactor for anyone. Meant for a person who has looked at the reactor; automation should never call it. */
+  rpc Release (sila2.io.github.algaesim.simulation.reactorsafety.v1.Release_Parameters) returns (sila2.io.github.algaesim.simulation.reactorsafety.v1.Release_Responses) {}
+}
+
+/* Parameters for EnterSafeState */
+message EnterSafeState_Parameters {
+  sila2.org.silastandard.String ReactorId = 1;  /* Which reactor in the bank, e.g. reactor-1. */
+  sila2.org.silastandard.String Reason = 2;  /* Why, for the record. */
+}
+
+/* Responses of EnterSafeState */
+message EnterSafeState_Responses {
+  sila2.org.silastandard.Boolean Reached = 1;  /* True once the reactor is in safe state. */
+}
+
+/* Parameters for Release */
+message Release_Parameters {
+  sila2.org.silastandard.String ReactorId = 1;  /* Which reactor in the bank, e.g. reactor-1. */
+  sila2.org.silastandard.String Reason = 2;  /* What the operator found and did, for the record. */
+}
+
+/* Responses of Release */
+message Release_Responses {
+  sila2.org.silastandard.Boolean Released = 1;  /* False if the reactor had no hold to release. */
+}

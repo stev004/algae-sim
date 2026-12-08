@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Feature SiLA2Version="1.0" FeatureVersion="1.0" MaturityLevel="Draft" Originator="io.github.algaesim" Category="simulation"
+         xmlns="http://www.sila-standard.org" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://www.sila-standard.org https://gitlab.com/SiLA2/sila_base/raw/master/schema/FeatureDefinition.xsd">
+  <Identifier>ReactorSafety</Identifier>
+  <DisplayName>Reactor Safety</DisplayName>
+  <Description>Make a reactor safe, and the operator's release. Anyone may make any reactor safe; only an operator should release one, after inspecting it.</Description>
+  <Command>
+    <Identifier>EnterSafeState</Identifier>
+    <DisplayName>Enter Safe State</DisplayName>
+    <Description>Heater off, lights off, CO2 shut off. Works for any client, whoever owns the hold.</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>ReactorId</Identifier>
+      <DisplayName>Reactor ID</DisplayName>
+      <Description>Which reactor in the bank, e.g. reactor-1.</Description>
+      <DataType><Basic>String</Basic></DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>Reason</Identifier>
+      <DisplayName>Reason</DisplayName>
+      <Description>Why, for the record.</Description>
+      <DataType><Basic>String</Basic></DataType>
+    </Parameter>
+    <Response>
+      <Identifier>Reached</Identifier>
+      <DisplayName>Reached</DisplayName>
+      <Description>True once the reactor is in safe state.</Description>
+      <DataType><Basic>Boolean</Basic></DataType>
+    </Response>
+    <DefinedExecutionErrors>
+      <Identifier>UnknownReactor</Identifier>
+    </DefinedExecutionErrors>
+  </Command>
+  <Command>
+    <Identifier>Release</Identifier>
+    <DisplayName>Release</DisplayName>
+    <Description>Operator action, like the reset button on a cabinet: end the hold, clear latched trips and free the reactor for anyone. Meant for a person who has looked at the reactor; automation should never call it.</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>ReactorId</Identifier>
+      <DisplayName>Reactor ID</DisplayName>
+      <Description>Which reactor in the bank, e.g. reactor-1.</Description>
+      <DataType><Basic>String</Basic></DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>Reason</Identifier>
+      <DisplayName>Reason</DisplayName>
+      <Description>What the operator found and did, for the record.</Description>
+      <DataType><Basic>String</Basic></DataType>
+    </Parameter>
+    <Response>
+      <Identifier>Released</Identifier>
+      <DisplayName>Released</DisplayName>
+      <Description>False if the reactor had no hold to release.</Description>
+      <DataType><Basic>Boolean</Basic></DataType>
+    </Response>
+    <DefinedExecutionErrors>
+      <Identifier>UnknownReactor</Identifier>
+    </DefinedExecutionErrors>
+  </Command>
+  <DefinedExecutionError>
+    <Identifier>UnknownReactor</Identifier>
+    <DisplayName>Unknown Reactor</DisplayName>
+    <Description>The bank has no reactor with this ID.</Description>
+  </DefinedExecutionError>
+</Feature>

@@ -72,6 +72,15 @@ uv run python -m algae_sim device status          # in another terminal
 
 then point a campaign at it with `configs/culture-device.yaml`.
 
+**SiLA 2.** The same device can also speak SiLA 2, the lab-automation industry's open instrument standard (gRPC, capabilities described as Features). One process, two front doors, one set of rules:
+
+```sh
+uv sync --extra sila
+uv run python -m algae_sim device serve --speed 3600 --sila-port 50052
+uv run python scripts/sila_demo.py --port 50052   # in another terminal: features, a live
+                                                  # RunCulture, two refusals by name
+```
+
 One reactor batch on its own, with a plot:
 
 ```sh
@@ -94,6 +103,7 @@ uv run python -m algae_sim run --heater-fails-after 6 --plot runs/heater-fail.pn
 | **Honest failure semantics on a network.** "Never reached the device" is reported differently from "sent, no reply". Lost replies are resolved by resending the same command ID, which the device recognises and doesn't apply twice; a reused ID with a different request is refused. Persistent silence is reported to AutoLab as ambiguous | `autolab/remote.py`, `device/core.py` |
 | **Fault injection to prove QC.** Per-replicate heater failures, culture crashes and stuck CO2 valves. AutoLab's per-replicate QC and its 2-of-3 replicate rule catch them | `configs/culture-algae-sim.yaml` |
 | **A data pipeline that doesn't lose data silently.** The device logs what it measured and never reuses a sequence number, even after losing its state. A separate uploader buffers through outages, and only moves on once a reply confirms the batch. The ingest keeps raw batches, validates every line, quarantines bad ones with a reason, and dedupes resends by device and sequence. A "duplicate" that carries different data is quarantined as a conflict, not dropped | `pipeline/`, `scripts/pipeline_demo.sh` |
+| **Speaks the industry standard.** A SiLA 2 server exposes the device as three Features (culture control, safety, monitoring). Holds are commands, a culture run is an observable command with live progress, and the device's refusals (`ReactorOwned`, `ProtectionLatched`, `CommandIdReused`, …) are SiLA Defined Execution Errors a client can catch by name. It calls the same dispatcher as the HTTP API, so no rule is written twice | `sila/`, `scripts/sila_demo.py` |
 | **Reproducibility.** Seeded instruments; each culture's seed is the device seed, the reactor and that reactor's culture number, so rerunning a campaign gives byte-identical evidence and charts | `reactor.py`, `device/core.py` |
 
 The injected faults in the demo config:
@@ -118,6 +128,7 @@ The injected faults in the demo config:
 | `algae_sim/reactor.py` | One step: sense → decide → actuate → physics; telemetry, energy, safe state, fault injection |
 | `algae_sim/records.py` | `run.json` and `telemetry.jsonl`, the instrument-capture format |
 | `algae_sim/device/` | Device firmware (`core.py`: reactor bank, limits, idempotent commands, device clock) and the HTTP device service (`service.py`) |
+| `algae_sim/sila/` | SiLA 2 front door (optional extra): Feature definitions in `features/`, code generated from them in `generated/` (`scripts/generate_sila.sh`), implementations in `server.py` |
 | `algae_sim/pipeline/` | Data pipeline: parse/validate, raw + clean stores, ingest endpoint, uploader, per-hold analysis |
 | `algae_sim/azure/` | Azure version (optional extra): raw batches to Blob Storage, clean rows to Data Explorer, dedupe views and KQL report |
 | `algae_sim/autolab/` | AutoLab adapters: in-process (`controller.py`), over the network (`remote.py`), OD probe (`sensor.py`); campaign charts (`plot_campaign.py`); the optimiser benchmark (`benchmark.py`); an earlier database-free optimiser loop (`campaign.py`) |
@@ -131,5 +142,6 @@ The injected faults in the demo config:
 3. ✅ AutoLab stage-6 culture controller: replicates, telemetry, QC, contamination screens, evidence ledger. Migrated to culture contract v2 (named variables, pH held by CO2 dosing, CO2 metered).
 4. ✅ The reactor as its own device process: an HTTP device service with persisted state; AutoLab survives a crash mid-culture and resumes the hold.
 5. ✅ Data pipeline: capture → move → parse → store → analyse, locally and on Azure (Blob Storage + Data Explorer, £0 on the free tier); the cloud report matches the local one for all 45 holds ([details](docs/data-pipeline.md)).
+6. ✅ SiLA 2 server for the reactor bank, alongside the HTTP API on the same device ([details](docs/architecture.md#sila-2-front-door-roadmap-item-6)). Next: TLS, and SiLA's LockController in place of the owner parameter.
 
 The code was written by AI coding agents under my direction; I designed the system, set the requirements, and reviewed and tested every change. Working agreement for contributors and AI assistants: [AGENTS.md](AGENTS.md).

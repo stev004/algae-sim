@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+import "SiLAFramework.proto";
+
+package sila2.io.github.algaesim.simulation.reactormonitoring.v1;
+
+/* What the device measures. Every value is a sensor reading or a device record; the simulator's true state is never exposed. */
+service ReactorMonitoring {
+  /* The latest readings of one reactor's culture. */
+  rpc GetTelemetry (sila2.io.github.algaesim.simulation.reactormonitoring.v1.GetTelemetry_Parameters) returns (sila2.io.github.algaesim.simulation.reactormonitoring.v1.GetTelemetry_Responses) {}
+  /* Take one optical density reading at 750 nm. */
+  rpc ReadOd750 (sila2.io.github.algaesim.simulation.reactormonitoring.v1.ReadOd750_Parameters) returns (sila2.io.github.algaesim.simulation.reactormonitoring.v1.ReadOd750_Responses) {}
+  /* The device's clock, ISO 8601. In paced mode it runs on its own; in lockstep mode only commands move it. */
+  rpc Get_DeviceTime (sila2.io.github.algaesim.simulation.reactormonitoring.v1.Get_DeviceTime_Parameters) returns (sila2.io.github.algaesim.simulation.reactormonitoring.v1.Get_DeviceTime_Responses) {}
+  /* State of every reactor, updated about once a second. */
+  rpc Subscribe_BankStatus (sila2.io.github.algaesim.simulation.reactormonitoring.v1.Subscribe_BankStatus_Parameters) returns (stream sila2.io.github.algaesim.simulation.reactormonitoring.v1.Subscribe_BankStatus_Responses) {}
+}
+
+/* One reactor's state, owner and progress. */
+message DataType_ReactorStatus {
+  message ReactorStatus_Struct {
+    sila2.org.silastandard.String ReactorId = 1;  /* The reactor. */
+    sila2.org.silastandard.String State = 2;  /* idle, holding, safe, expired or released. */
+    sila2.org.silastandard.String Owner = 3;  /* Owner of the current or last hold; empty when idle. */
+    sila2.org.silastandard.Real ElapsedHours = 4;  /* Hours into the current or last hold. */
+  }
+  sila2.io.github.algaesim.simulation.reactormonitoring.v1.DataType_ReactorStatus.ReactorStatus_Struct ReactorStatus = 1;  /* One reactor's state, owner and progress. */
+}
+
+/* Parameters for GetTelemetry */
+message GetTelemetry_Parameters {
+  sila2.org.silastandard.String ReactorId = 1;  /* Which reactor in the bank, e.g. reactor-1. */
+}
+
+/* Responses of GetTelemetry */
+message GetTelemetry_Responses {
+  sila2.org.silastandard.Real Temperature = 1;  /* Measured temperature in degrees Celsius; NaN if the probe dropped out. */
+  sila2.org.silastandard.Real Ph = 2;  /* Measured pH; NaN if the probe dropped out. */
+  sila2.org.silastandard.Real ElapsedHours = 3;  /* Hours into the hold. */
+  sila2.org.silastandard.Real EnergyKwh = 4;  /* Energy used by the hold so far, in kilowatt hours. */
+  sila2.org.silastandard.Real Co2Grams = 5;  /* CO2 dosed by the hold so far, in grams. */
+  sila2.org.silastandard.Boolean ProtectionTripped = 6;  /* True if any protection trip is active. */
+  repeated sila2.org.silastandard.String Faults = 7;  /* Active fault codes. */
+}
+
+/* Parameters for ReadOd750 */
+message ReadOd750_Parameters {
+  sila2.org.silastandard.String ReactorId = 1;  /* Which reactor in the bank, e.g. reactor-1. */
+}
+
+/* Responses of ReadOd750 */
+message ReadOd750_Responses {
+  sila2.org.silastandard.Real Od750 = 1;  /* Optical density at 750 nm. */
+  sila2.org.silastandard.Boolean Saturated = 2;  /* True if the reading is at the top of the instrument's range. */
+}
+
+/* Parameters for DeviceTime */
+message Get_DeviceTime_Parameters {
+}
+
+/* Responses of DeviceTime */
+message Get_DeviceTime_Responses {
+  sila2.org.silastandard.String DeviceTime = 1;  /* The device's clock, ISO 8601. In paced mode it runs on its own; in lockstep mode only commands move it. */
+}
+
+/* Parameters for BankStatus */
+message Subscribe_BankStatus_Parameters {
+}
+
+/* Responses of BankStatus */
+message Subscribe_BankStatus_Responses {
+  repeated sila2.io.github.algaesim.simulation.reactormonitoring.v1.DataType_ReactorStatus BankStatus = 1;  /* State of every reactor, updated about once a second. */
+}

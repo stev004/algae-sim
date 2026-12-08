@@ -1,0 +1,255 @@
+<Feature xmlns="http://www.sila-standard.org" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Category="simulation" FeatureVersion="1.0" MaturityLevel="Draft" Originator="io.github.algaesim" SiLA2Version="1.0" xsi:schemaLocation="http://www.sila-standard.org https://gitlab.com/SiLA2/sila_base/raw/master/schema/FeatureDefinition.xsd">
+  <Identifier>CultureControl</Identifier>
+  <DisplayName>Culture Control</DisplayName>
+  <Description>Run cultures on a bank of simulated photobioreactors. Holds are started by command; the device's local controllers then hold temperature, light and pH on their own, with no connection needed. Simulated and illustrative: not a validated model of a real reactor.</Description>
+  <Property>
+    <Identifier>ReactorIds</Identifier>
+    <DisplayName>Reactor IDs</DisplayName>
+    <Description>The reactors in this bank.</Description>
+    <Observable>No</Observable>
+    <DataType>
+      <List>
+        <DataType>
+          <Basic>String</Basic>
+        </DataType>
+      </List>
+    </DataType>
+  </Property>
+  <Command>
+    <Identifier>ApplySetpoints</Identifier>
+    <DisplayName>Apply Setpoints</DisplayName>
+    <Description>Start a hold: the reactor holds these setpoints until the hold is replaced by its owner, made safe, released by an operator, or reaches the device's maximum hold time.</Description>
+    <Observable>No</Observable>
+    <Parameter>
+      <Identifier>ReactorId</Identifier>
+      <DisplayName>Reactor ID</DisplayName>
+      <Description>Which reactor in the bank, e.g. reactor-1.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>CommandId</Identifier>
+      <DisplayName>Command ID</DisplayName>
+      <Description>A client-chosen ID for this command. Resending the same ID with the same request is answered from the device's record and starts nothing new; reusing it for a different request is refused.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>ExperimentId</Identifier>
+      <DisplayName>Experiment ID</DisplayName>
+      <Description>The client's experiment this hold belongs to; recorded with every measurement.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>Owner</Identifier>
+      <DisplayName>Owner</DisplayName>
+      <Description>Names the client that will own the hold. Only the owner may replace it. A guard against two clients driving one reactor by accident, not authentication.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>Temperature</Identifier>
+      <DisplayName>Temperature</DisplayName>
+      <Description>Temperature setpoint in degrees Celsius.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>LightIntensity</Identifier>
+      <DisplayName>Light Intensity</DisplayName>
+      <Description>Light intensity in micromole per square metre per second.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>Ph</Identifier>
+      <DisplayName>pH</DisplayName>
+      <Description>pH setpoint, held by dosing CO2 (dimensionless).</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Parameter>
+    <Response>
+      <Identifier>HoldNumber</Identifier>
+      <DisplayName>Hold Number</DisplayName>
+      <Description>Which culture this is on the reactor, counting from 0.</Description>
+      <DataType>
+        <Basic>Integer</Basic>
+      </DataType>
+    </Response>
+    <Response>
+      <Identifier>Duplicate</Identifier>
+      <DisplayName>Duplicate</DisplayName>
+      <Description>True if this command ID had already been applied: the answer is the original one and nothing new started.</Description>
+      <DataType>
+        <Basic>Boolean</Basic>
+      </DataType>
+    </Response>
+    <DefinedExecutionErrors>
+      <Identifier>UnknownReactor</Identifier>
+      <Identifier>SetpointOutOfRange</Identifier>
+      <Identifier>ReactorOwned</Identifier>
+      <Identifier>ProtectionLatched</Identifier>
+      <Identifier>CommandIdReused</Identifier>
+    </DefinedExecutionErrors>
+  </Command>
+  <Command>
+    <Identifier>RunCulture</Identifier>
+    <DisplayName>Run Culture</DisplayName>
+    <Description>Start a hold, follow it for the given number of hours, then make the reactor safe and report the result. In lockstep mode the command moves device time itself; in paced mode it waits for device time to pass.</Description>
+    <Observable>Yes</Observable>
+    <Parameter>
+      <Identifier>ReactorId</Identifier>
+      <DisplayName>Reactor ID</DisplayName>
+      <Description>Which reactor in the bank, e.g. reactor-1.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>CommandId</Identifier>
+      <DisplayName>Command ID</DisplayName>
+      <Description>A client-chosen ID for this command. Resending the same ID with the same request is answered from the device's record and starts nothing new; reusing it for a different request is refused.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>ExperimentId</Identifier>
+      <DisplayName>Experiment ID</DisplayName>
+      <Description>The client's experiment this hold belongs to; recorded with every measurement.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>Owner</Identifier>
+      <DisplayName>Owner</DisplayName>
+      <Description>Names the client that will own the hold. Only the owner may replace it. A guard against two clients driving one reactor by accident, not authentication.</Description>
+      <DataType>
+        <Basic>String</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>Temperature</Identifier>
+      <DisplayName>Temperature</DisplayName>
+      <Description>Temperature setpoint in degrees Celsius.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>LightIntensity</Identifier>
+      <DisplayName>Light Intensity</DisplayName>
+      <Description>Light intensity in micromole per square metre per second.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>Ph</Identifier>
+      <DisplayName>pH</DisplayName>
+      <Description>pH setpoint, held by dosing CO2 (dimensionless).</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Parameter>
+    <Parameter>
+      <Identifier>DurationHours</Identifier>
+      <DisplayName>Duration</DisplayName>
+      <Description>How long to run the culture, in hours of device time.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Parameter>
+    <Response>
+      <Identifier>Od750</Identifier>
+      <DisplayName>OD750</DisplayName>
+      <Description>Optical density at 750 nm read at the end of the run.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Response>
+    <Response>
+      <Identifier>EnergyKwh</Identifier>
+      <DisplayName>Energy</DisplayName>
+      <Description>Heater and light energy used by the hold, in kilowatt hours.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Response>
+    <Response>
+      <Identifier>Co2Grams</Identifier>
+      <DisplayName>CO2 Used</DisplayName>
+      <Description>CO2 dosed to hold pH, in grams.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </Response>
+    <Response>
+      <Identifier>Faults</Identifier>
+      <DisplayName>Faults</DisplayName>
+      <Description>Fault codes raised during the run, such as heater_not_responding.</Description>
+      <DataType>
+        <List>
+          <DataType>
+            <Basic>String</Basic>
+          </DataType>
+        </List>
+      </DataType>
+    </Response>
+    <IntermediateResponse>
+      <Identifier>ElapsedHours</Identifier>
+      <DisplayName>Elapsed Hours</DisplayName>
+      <Description>Hours of the hold completed so far.</Description>
+      <DataType>
+        <Basic>Real</Basic>
+      </DataType>
+    </IntermediateResponse>
+    <DefinedExecutionErrors>
+      <Identifier>UnknownReactor</Identifier>
+      <Identifier>SetpointOutOfRange</Identifier>
+      <Identifier>ReactorOwned</Identifier>
+      <Identifier>ProtectionLatched</Identifier>
+      <Identifier>CommandIdReused</Identifier>
+      <Identifier>HoldInterrupted</Identifier>
+    </DefinedExecutionErrors>
+  </Command>
+  <DefinedExecutionError>
+    <Identifier>UnknownReactor</Identifier>
+    <DisplayName>Unknown Reactor</DisplayName>
+    <Description>The bank has no reactor with this ID.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>SetpointOutOfRange</Identifier>
+    <DisplayName>Setpoint Out Of Range</DisplayName>
+    <Description>A setpoint is outside what this device can hold. The message names the variable and its range.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>ReactorOwned</Identifier>
+    <DisplayName>Reactor Owned</DisplayName>
+    <Description>Another client owns a running hold on this reactor. Wait until it ends, or ask an operator to release it.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>ProtectionLatched</Identifier>
+    <DisplayName>Protection Latched</DisplayName>
+    <Description>An over-temperature trip has latched. An operator must inspect the reactor and release it before any new hold.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>CommandIdReused</Identifier>
+    <DisplayName>Command ID Reused</DisplayName>
+    <Description>This command ID was already used for a different request. Use a fresh ID.</Description>
+  </DefinedExecutionError>
+  <DefinedExecutionError>
+    <Identifier>HoldInterrupted</Identifier>
+    <DisplayName>Hold Interrupted</DisplayName>
+    <Description>The hold ended before the run finished: another client made it safe, an operator released it, or a protection trip latched.</Description>
+  </DefinedExecutionError>
+</Feature>
