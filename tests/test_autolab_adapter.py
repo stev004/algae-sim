@@ -2,9 +2,11 @@
 
 import asyncio
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
+import yaml
 
 pytest.importorskip("autonomous_lab")
 
@@ -19,7 +21,7 @@ from autonomous_lab.hardware.sensors.errors import (
 from autonomous_lab.hardware.sensors.registry import load_sensor_adapter
 
 from algae_sim import Reactor, ReactorConfig
-from algae_sim.autolab.campaign import run_campaign
+from algae_sim.autolab.campaign import LIGHT_RANGE_UMOL_M2_S, TEMPERATURE_RANGE_C, run_campaign
 from algae_sim.autolab.sensor import (
     ReactorBench,
     ReactorODSensor,
@@ -125,3 +127,12 @@ def test_campaign_is_reproducible_and_quarantines_faults():
     assert first[1].disposition == "qc_failed"
     assert "temperature_out_of_control" in (first[1].qc_reason or "")
     assert all(o.disposition == "observed" for i, o in enumerate(first) if i != 1)
+
+
+def test_campaign_loop_searches_the_same_space_as_the_culture_config():
+    """The database-free loop must not drift from the full campaign's bounds."""
+    config = Path(__file__).parent.parent / "configs" / "culture-algae-sim.yaml"
+    space = yaml.safe_load(config.read_text())["parameter_space"]
+    temperature, light = space["temperature"], space["light_intensity"]
+    assert (temperature["minimum"], temperature["maximum"]) == TEMPERATURE_RANGE_C
+    assert (light["minimum"], light["maximum"]) == LIGHT_RANGE_UMOL_M2_S
