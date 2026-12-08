@@ -295,6 +295,7 @@ class DeviceService:
                 reactor_id=reactor_id,
                 setpoints=_setpoints(body),
                 owner=_text(body, "owner"),
+                plan=str(body.get("plan", "")),
             )
             self.persist()
             return ack

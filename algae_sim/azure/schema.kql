@@ -81,11 +81,14 @@ HoldSummary() {
 .create-or-alter function
 with (folder="report", docstring="Sequence numbers reused with different content")
 SequenceConflicts() {
+    // Keyed by (device_id, sequence) across both tables, as the local store is:
+    // an OD message reusing an environment message's number is a conflict too.
     union withsource=table_name Environment, Od
     | where isnotempty(content_hash)
     | summarize copies = count(), versions = dcount(content_hash),
+                tables = make_set(table_name),
                 first_ingested = min(ingested_at), last_ingested = max(ingested_at)
-      by table_name, device_id, sequence
+      by device_id, sequence
     | where versions > 1
     | order by device_id asc, sequence asc
 }

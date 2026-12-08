@@ -292,15 +292,19 @@ class DeviceCore:
         reactor_id: str,
         setpoints: Mapping[str, float],
         owner: str,
+        plan: str = "",
     ) -> dict[str, Any]:
         """Start a hold. ``setpoints`` must name exactly ``VARIABLES``, in their units.
 
         ``owner`` names the client. It's a guard against two clients driving the
         same reactor by accident, not security: there is no authentication.
+        ``plan`` is anything else the client will do with the hold (a SiLA
+        RunCulture's duration, say). The device doesn't act on it, but it is part
+        of the command, so resending the ID with a different plan is refused.
         """
         if not owner:
             raise DeviceError("bad_request", "owner is required")
-        fingerprint = _fingerprint(owner, experiment_id, reactor_id, setpoints)
+        fingerprint = _fingerprint(owner, experiment_id, reactor_id, setpoints, plan)
         previous = self.acknowledged.get(command_id)
         if previous is not None:
             if self.fingerprints.get(command_id) != fingerprint:
@@ -661,15 +665,25 @@ def _latched(reactor: Reactor) -> bool:
 
 
 def _fingerprint(
-    owner: str, experiment_id: str, reactor_id: str, setpoints: Mapping[str, float]
+    owner: str,
+    experiment_id: str,
+    reactor_id: str,
+    setpoints: Mapping[str, float],
+    plan: str = "",
 ) -> str:
-    """What a command asked for, so a reused ``command_id`` can be told from a retry."""
-    request = {
+    """What a command asked for, so a reused ``command_id`` can be told from a retry.
+
+    ``plan`` is left out when empty, so commands saved by older firmware keep the
+    fingerprint they had.
+    """
+    request: dict[str, object] = {
         "owner": owner,
         "experiment_id": experiment_id,
         "reactor_id": reactor_id,
         "setpoints": {name: float(value) for name, value in sorted(setpoints.items())},
     }
+    if plan:
+        request["plan"] = plan
     return hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
 
 

@@ -116,8 +116,11 @@ class CultureControlImpl(_DeviceFeature, cc.CultureControlBase):
         instance.begin_execution()
         if not math.isfinite(DurationHours) or DurationHours <= 0:
             raise UndefinedExecutionError("DurationHours must be a positive number of hours")
-        ack = self._apply(ReactorId, _body(CommandId, ExperimentId, Owner,
-                                           Temperature, LightIntensity, Ph))
+        # The duration is part of the command: resending this ID with another
+        # duration would otherwise rejoin the hold and end it at the new time.
+        body = _body(CommandId, ExperimentId, Owner, Temperature, LightIntensity, Ph)
+        body["plan"] = run_plan(DurationHours)
+        ack = self._apply(ReactorId, body)
         target = datetime.fromisoformat(ack["acknowledged_at"]) + timedelta(hours=DurationHours)
         while True:
             elapsed = self._check_still_ours(ReactorId, CommandId)
@@ -135,11 +138,21 @@ class CultureControlImpl(_DeviceFeature, cc.CultureControlBase):
                 remaining_s = (target - now).total_seconds() / self.device.speed
                 instance.estimated_remaining_time = timedelta(seconds=remaining_s)
                 time.sleep(min(PACED_POLL_S, remaining_s))
-        self._check_still_ours(ReactorId, CommandId)
-        od = self.call("GET", f"/v1/reactors/{ReactorId}/od")
-        telemetry = self.call("GET", f"/v1/reactors/{ReactorId}/telemetry")
-        self.call("POST", f"/v1/reactors/{ReactorId}/safe-state",
-                  {"reason": f"RunCulture {CommandId} complete"})
+        return self.finish(ReactorId, CommandId)
+
+    def finish(self, reactor_id: str, command_id: str) -> cc.RunCulture_Responses:
+        """Check the hold is still ours, read the result and make it safe, atomically.
+
+        Under the device lock, so another client can't slip a new hold in between:
+        otherwise this run could report the new culture's readings as its own and
+        then stop that culture.
+        """
+        with self.device.lock:
+            self._check_still_ours(reactor_id, command_id)
+            od = self.call("GET", f"/v1/reactors/{reactor_id}/od")
+            telemetry = self.call("GET", f"/v1/reactors/{reactor_id}/telemetry")
+            self.call("POST", f"/v1/reactors/{reactor_id}/safe-state",
+                      {"reason": f"RunCulture {command_id} complete"})
         return cc.RunCulture_Responses(
             Od750=float(od["od750"]),
             EnergyKwh=float(telemetry["consumption"]["energy"]),
@@ -243,7 +256,8 @@ class ReactorBankServer(SilaServer):
             server_vendor_url="https://github.com/stev004/algae-sim",
             server_uuid=server_uuid,
         )
-        self.set_feature_implementation(cc.CultureControlFeature, CultureControlImpl(self, device))
+        self.culture_control = CultureControlImpl(self, device)
+        self.set_feature_implementation(cc.CultureControlFeature, self.culture_control)
         self.set_feature_implementation(rs.ReactorSafetyFeature, ReactorSafetyImpl(self, device))
         self.set_feature_implementation(
             rm.ReactorMonitoringFeature, ReactorMonitoringImpl(self, device)
@@ -258,6 +272,11 @@ def _body(command_id: str, experiment_id: str, owner: str,
         "owner": owner,
         "setpoints": {"temperature": temperature, "light_intensity": light, "ph": ph},
     }
+
+
+def run_plan(duration_h: float) -> str:
+    """How a RunCulture's duration is recorded in the device command."""
+    return f"RunCulture duration_h={float(duration_h)!r}"
 
 
 def _nan_if_none(value: float | None) -> float:

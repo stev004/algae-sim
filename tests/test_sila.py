@@ -19,7 +19,7 @@ from sila2.framework.errors.sila_connection_error import SilaConnectionError
 
 from algae_sim.device.core import DeviceSettings
 from algae_sim.device.service import DeviceService
-from algae_sim.sila.server import ReactorBankServer
+from algae_sim.sila.server import ReactorBankServer, run_plan
 
 START = datetime(2026, 11, 1, 8, tzinfo=UTC)
 SETPOINTS = (30.0, 150.0, 7.5)
@@ -100,9 +100,15 @@ def test_run_culture_follows_the_hold_then_makes_it_safe(bank):
 
 
 def test_rejoining_a_hold_someone_made_safe_is_reported_as_interrupted(bank):
-    _, client = bank
-    client.CultureControl.ApplySetpoints("reactor-1", "r1", "e1", "alice", *SETPOINTS)
+    device, client = bank
+    # A run started this hold, then the client lost its connection...
+    device.handle("POST", "/v1/reactors/reactor-1/setpoints", {
+        "command_id": "r1", "experiment_id": "e1", "owner": "alice",
+        "setpoints": {"temperature": 30.0, "light_intensity": 150.0, "ph": 7.5},
+        "plan": run_plan(4.0),
+    })
     client.ReactorSafety.EnterSafeState("reactor-1", "bob saw smoke")  # anyone may do this
+    # ...and resends the same run, which must not report the hold as finished.
     run = client.CultureControl.RunCulture("reactor-1", "r1", "e1", "alice", *SETPOINTS, 4.0)
     deadline = time.monotonic() + 10
     while not run.done and time.monotonic() < deadline:
@@ -215,3 +221,38 @@ def test_tls_server_accepts_a_client_that_trusts_it_and_no_other(tmp_path):
             SilaClient("127.0.0.1", port, root_certs=other)
     finally:
         server.stop()
+
+
+def test_resending_a_run_with_another_duration_is_refused(bank):
+    _, client = bank
+    first = client.CultureControl.RunCulture("reactor-1", "r1", "e1", "alice", *SETPOINTS, 6.0)
+    wait(first)
+    first.get_responses()
+    again = client.CultureControl.RunCulture("reactor-1", "r1", "e1", "alice", *SETPOINTS, 2.0)
+    wait(again)
+    with pytest.raises(DefinedExecutionError) as err:
+        again.get_responses()
+    assert err.value.identifier == "CommandIdReused"
+
+
+def test_a_run_never_finalises_a_hold_that_replaced_it():
+    """The owner replaces the hold just before the run reads its result."""
+    from sila2.framework.errors.defined_execution_error import DefinedExecutionError as Err
+
+    device = DeviceService(DeviceSettings(), start_time=START)
+    server = ReactorBankServer(device)  # not started: call the implementation directly
+    body = {"command_id": "run", "experiment_id": "e1", "owner": "alice",
+            "setpoints": {"temperature": 30.0, "light_intensity": 150.0, "ph": 7.5}}
+    device.handle("POST", "/v1/reactors/reactor-1/setpoints", body)
+    device.handle("POST", "/v1/reactors/reactor-1/setpoints", {**body, "command_id": "new"})
+    with pytest.raises(Err) as err:
+        server.culture_control.finish("reactor-1", "run")
+    assert err.value.identifier == "HoldInterrupted"
+    status = device.core.status()["reactors"]["reactor-1"]
+    assert status["state"] == "holding" and status["command_id"] == "new"  # left alone
+
+
+def wait(run, seconds=30):
+    deadline = time.monotonic() + seconds
+    while not run.done and time.monotonic() < deadline:
+        time.sleep(0.02)

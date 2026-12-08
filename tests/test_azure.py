@@ -88,6 +88,14 @@ class TestSchema:
         assert "dcount(content_hash)" in kql and "where versions > 1" in kql
         assert "sequence_conflicts = conflicts" in kql  # surfaced in PipelineHealth
 
+    def test_conflicts_are_keyed_like_the_local_store_across_both_tables(self):
+        # An OD message reusing an environment message's sequence is a conflict
+        # locally; grouping by table would hide it here.
+        conflicts = schema_kql().split("SequenceConflicts() {")[1].split("}")[0]
+        assert "union withsource=table_name Environment, Od" in conflicts
+        assert "by device_id, sequence" in conflicts
+        assert "by table_name" not in conflicts
+
 
 class FakeContainer:
     def __init__(self, fail=False):
