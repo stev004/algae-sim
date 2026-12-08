@@ -117,13 +117,21 @@ def gross_rate_per_h(
     intensity_umol_m2_s: float,
     p: GrowthParams,
     ph_response: float = 1.0,
+    nutrient_response: float | None = None,
 ) -> float:
     """Specific growth rate before losses (1/h). Negative only above carrying capacity.
 
     Kept separate from the losses because the carbon model needs gross production:
     that is what takes CO2 out of the medium.
+
+    ``nutrient_response`` (0..1, from ``algae_sim.nutrients``) replaces the
+    logistic crowding term, which was a stand-in for nutrient limits; None keeps
+    the original model exactly.
     """
-    crowding = 1.0 - biomass_g_per_l / p.carrying_capacity_g_per_l
+    if nutrient_response is None:
+        crowding = 1.0 - biomass_g_per_l / p.carrying_capacity_g_per_l
+    else:
+        crowding = nutrient_response
     return (
         p.mu_max_per_h
         * temperature_factor(temperature_c, p)
@@ -139,9 +147,12 @@ def net_rate_per_h(
     intensity_umol_m2_s: float,
     p: GrowthParams,
     ph_response: float = 1.0,
+    nutrient_response: float | None = None,
 ) -> float:
     """Net specific growth rate (1/h) at the current state; may be negative."""
-    growth = gross_rate_per_h(biomass_g_per_l, temperature_c, intensity_umol_m2_s, p, ph_response)
+    growth = gross_rate_per_h(
+        biomass_g_per_l, temperature_c, intensity_umol_m2_s, p, ph_response, nutrient_response
+    )
     loss = p.basal_loss_per_h + p.heat_stress_loss_per_h_per_c * max(
         0.0, temperature_c - p.t_max_c
     )
@@ -155,7 +166,10 @@ def step_biomass(
     p: GrowthParams,
     dt_s: float,
     ph_response: float = 1.0,
+    nutrient_response: float | None = None,
 ) -> float:
     """Advance true biomass one forward-Euler step; never returns a negative value."""
-    rate = net_rate_per_h(biomass_g_per_l, temperature_c, intensity_umol_m2_s, p, ph_response)
+    rate = net_rate_per_h(
+        biomass_g_per_l, temperature_c, intensity_umol_m2_s, p, ph_response, nutrient_response
+    )
     return max(0.0, biomass_g_per_l * (1.0 + rate * dt_s / 3600.0))
