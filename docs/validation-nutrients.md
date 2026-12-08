@@ -65,4 +65,5 @@ Run with `uv run python -m algae_sim.validation_nutrients`.
 
 - **The nutrient model stays off by default and is not called validated.** It passes the bookkeeping measures and fails the one about biology.
 - **The microplate screen can't treat nitrogen as the only limit.** Wells have no CO₂ dosing either, so carbon supply needs modelling, or a declared assumption, before a plate screen says anything about nitrate. Fable's review raised the same point; this result makes it concrete.
+- **Followed up:** option (1) was built and checked in [validation-carbon.md](validation-carbon.md); carbon supply does not explain the cap on its own.
 - **Options:** (1) add inorganic-carbon supply limitation (gas transfer from air), checked against the same runs with a rule written first; or (2) keep nutrients as a teaching feature and build the plate screen with explicitly illustrative biology. Steven's call.

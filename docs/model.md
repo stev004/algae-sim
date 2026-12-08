@@ -84,6 +84,8 @@ Inorganic-carbon limitation for cultures that get CO₂ from gas exchange rather
 - CO₂ transfers at 0.89 × the O₂ coefficient (Royce & Thornhill 1991, *AIChE J.* 37:1680, doi:10.1002/aic.690371111).
 - **Central 9 /h** (CO₂, from the stirred-tank correlations); **range 4.5–18 /h**, a factor of two either way, which covers the bubble-column estimate, the unknown diameter, gassed power and the correlations' usual scatter. Chosen 2026-12-08 before the check ran; the range is for a sensitivity diagnostic only.
 
+**Checked against Pinto 2026, 2026-12-08:** it lowers the high-N endpoint but fails the pre-registered nitrogen-response measure and gives near-linear late growth where the data plateau ([validation-carbon.md](validation-carbon.md)). Not validated.
+
 **Assumptions in the check, not parameters:** the medium starts at Pinto's 500 mg/L NaHCO₃ (5.95 mM DIC); pH is held at 7.25 by a titrant that adds no carbon; all losses are respiration and return CO₂.
 
 ## Instruments, control and energy
