@@ -112,6 +112,11 @@ class DeviceClient:
     idempotent (reads, monotonic clock moves, deduplicated commands, safe state), so
     a request that fails on a *reused* connection, which the server may have closed
     while idle, is retried once on a fresh connection.
+
+    That hidden retry must not upgrade the outcome. If the first try got no reply,
+    the device may have acted on it, so a refused reconnect is still ``NoReply``,
+    never ``Unreachable`` (which callers treat as "nothing happened").
+    ``requests_sent`` counts every HTTP request tried, reconnects included.
     """
 
     def __init__(self, base_url: str, timeout_s: float) -> None:
@@ -124,19 +129,25 @@ class DeviceClient:
         self.timeout_s = timeout_s
         self._conn: http.client.HTTPConnection | None = None
         self._lock = threading.Lock()
+        self.requests_sent = 0
 
     def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         with self._lock:
             reused = self._conn is not None
             try:
                 return self._send(method, path, body)
-            except NoReply:
+            except NoReply as first:
                 if not reused:
                     raise
                 self._close()
-                return self._send(method, path, body)
+                try:
+                    return self._send(method, path, body)
+                except Unreachable as exc:
+                    # The first try may have landed: the outcome is unknown, not "unsent".
+                    raise NoReply(f"{first}; reconnect refused: {exc}") from exc
 
     def _send(self, method: str, path: str, body: dict[str, Any] | None) -> Any:
+        self.requests_sent += 1
         if self._conn is None:
             self._conn = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout_s)
             try:
@@ -290,6 +301,7 @@ class RemoteReactorController:
         body = {k: v for k, v in fields.items() if k != "reactor_id"}
         body["owner"] = self._settings.owner or self._controller_id
         last: Exception | None = None
+        requests_before = getattr(self._client, "requests_sent", None)
         for attempt in range(1 + self._settings.resend_attempts):
             try:
                 ack = await self._call("POST", path, body)
@@ -306,9 +318,14 @@ class RemoteReactorController:
             except Refused as exc:
                 raise ControllerError(exc.code, str(exc)) from exc
         else:
+            sends = 1 + self._settings.resend_attempts
+            requests_after = getattr(self._client, "requests_sent", None)
+            detail = f"{sends} sends"
+            if requests_before is not None and requests_after is not None:
+                detail += f", {requests_after - requests_before} HTTP requests"
             raise ControllerError(
                 "setpoint_outcome_unknown",
-                f"no reply from device after {1 + self._settings.resend_attempts} sends: {last}",
+                f"no reply from device after {detail}: {last}",
                 ambiguous=True,
             )
         acknowledgement = convert.acknowledgement(self._controller_id, ack, self._manifest_now())
