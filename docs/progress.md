@@ -25,6 +25,10 @@
 - **Later AutoLab stage 8 slices** are tracked in AutoLab's `STATE.md`, not here: seeded slot-to-group randomisation, and scheduling across campaigns. If one lands, algae-sim's side is to move the pin, rerun `benchmark run ... --arms optimiser random grid` (expect byte-identical observations), then rerun `--arms batch`.
 - **Optional model work, only on Steven's agreement:** a strain-specific temperature curve and a nitrogen limit, each checked against a dataset it wasn't fitted to. Also optional: a small real-hardware loop behind the same device contract.
 
+## 2026-12-08 — Nutrient-limited growth (plan slice 1): built, checked, not validated
+
+Droop N and P limitation in `nutrients.py`, off by default (the default batch's outputs are pinned, and all 72 benchmark rows reproduce). The rules were committed before the run, then the parameters, then the code ([validation-nutrients.md](validation-nutrients.md)). Against Pinto 2026's N:P runs it passes nitrate and phosphate removal and does no harm to early growth, but **fails the nitrogen response**: 0.66 against a measured 1.04. No published quota fixes it, because the high-N run overgrows once the logistic cap is off. Likely carbon (air-only aeration), not nitrogen, capped those cultures. The next step is Steven's call: model carbon supply, or keep nutrients as an illustrative feature for the plate screen.
+
 ## 2026-12-08 — SiLA 2 server, and four fixes found while writing the Anatomy guide
 
 **SiLA 2** (Steven's go-ahead, 2026-12-08). The device can now also be driven as a SiLA 2 server: `device serve --sila-port N`, three Features over the same `DeviceService.handle`, SDK `sila2==0.14.0` (the current release, checked on PyPI) in a new optional `sila` extra; the core stays standard-library only. Tested with the SDK's own client, including the CLI path and persistence across a restart. TLS by default, with a self-signed certificate and server UUID kept across restarts. SiLA's LockController was considered and not used: it locks the whole server, while this bank is shared per reactor. See [architecture](architecture.md#sila-2-front-door-roadmap-item-6).

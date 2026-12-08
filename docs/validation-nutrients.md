@@ -30,6 +30,39 @@ The **null model** is today's model with nutrients off.
 
 So **A and B are the only measures that test something new.** Even they test bookkeeping more than biology: a model that takes up everything quickly passes. The write-up will say so, and won't claim the nitrogen model is validated by a pass.
 
-## Results
+## Results (run 2026-12-08, after the rules and parameters were committed)
 
-Not yet run.
+Run with `uv run python -m algae_sim.validation_nutrients`.
+
+| Measure | Rule | Result | Verdict |
+|---|---|---|---|
+| A, nitrate removed by day 14 at N:P 9 | 90–100 % | 100 % in all four runs (measured 96.9–97.9 %) | **Pass** |
+| B, phosphate removed at N:P 9 | ≥ 90 % | 100 % in all four runs | **Pass** |
+| C, day-14 biomass E9 ÷ E10 (low N ÷ high N) | 0.89–1.20 | **0.66** (measured 1.04; null model 1.00) | **Fail** |
+| D, early growth within ±30 % | ≥ 9 of 12 | 10 of 12 (null 9) | **Pass** |
+
+**What the passes mean.** Little. A and B only show the model can empty a flask; any fast uptake would pass. D shows no harm. Unprompted, the model also reproduces the paper's qualitative statement that "higher N concentrations lower the NO3-N removal efficiency": 72.5 % and 95.3 % removed at N:P 27, 56.8 % at 42.6. That wasn't a pre-registered measure.
+
+**What the failure means.** The data show the nitrogen range from 8.8 to 197 mg N/L barely mattered (E9 875 mg/L, E10 840 mg/L at day 14). The model gets both ends wrong:
+- **Low N ends too low (0.72 g/L).** The quota approaches Q_min and growth slows.
+- **High N ends too high (1.09 g/L, against 0.84 measured).** Switching nutrients on also switches off the logistic cap. At 0.8 g/L that cap had been slowing growth by about a third, so it was doing real work beyond standing in for nitrogen.
+
+**Diagnostics** (after the result, not part of the test):
+
+| Variant | E9 | E10 | Ratio |
+|---|---|---|---|
+| As registered (Q_min,N 0.03) | 0.72 | 1.09 | 0.66 |
+| Q_min,N 0.017 (Wágner, 1 L) | 0.88 | 1.09 | 0.81 |
+| Q_min,N 0.013 (Wágner, 24 L) | 0.94 | 1.09 | 0.86 |
+| Q_max,N 0.18 (Wágner, 24 L) | 0.80 | 1.09 | 0.73 |
+| Inoculum N quota 0.08 (partly starved) | 0.59 | 1.09 | 0.54 |
+
+**No published nitrogen value makes C pass,** because the high-N run overgrows whatever the low-N run does. Something other than nitrogen capped these cultures near 0.85 g/L.
+- **Candidate, a hypothesis not tested:** carbon supply. Pinto aerated with plain air and added no CO₂, and the model has no carbon limitation (its pH/CO₂ model assumes CO₂ dosing).
+- **Other candidates:** light at 55 µmol/m²/s through a light path the paper doesn't report, and storage carbon (N-starved *Chlorella* keeps adding dry weight as starch and lipid, which a single-quota Droop model doesn't represent).
+
+## What this means for the plan
+
+- **The nutrient model stays off by default and is not called validated.** It passes the bookkeeping measures and fails the one about biology.
+- **The microplate screen can't treat nitrogen as the only limit.** Wells have no CO₂ dosing either, so carbon supply needs modelling, or a declared assumption, before a plate screen says anything about nitrate. Fable's review raised the same point; this result makes it concrete.
+- **Options:** (1) add inorganic-carbon supply limitation (gas transfer from air), checked against the same runs with a rule written first; or (2) keep nutrients as a teaching feature and build the plate screen with explicitly illustrative biology. Steven's call.
