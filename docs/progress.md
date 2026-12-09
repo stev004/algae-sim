@@ -25,6 +25,10 @@
 - **Later AutoLab stage 8 slices** are tracked in AutoLab's `STATE.md`, not here: seeded slot-to-group randomisation, and scheduling across campaigns. If one lands, algae-sim's side is to move the pin, rerun `benchmark run ... --arms optimiser random grid` (expect byte-identical observations), then rerun `--arms batch`.
 - **Optional model work, only on Steven's agreement:** a strain-specific temperature curve and a nitrogen limit, each checked against a dataset it wasn't fitted to. Also optional: a small real-hardware loop behind the same device contract.
 
+## 2026-12-08 — The plate as a simulated instrument (plan slice 2)
+
+AutoLab spike done: the culture contract fits, and a nutrient-cost objective needs AutoLab to accept resource metrics a controller declares (recorded in the plan; for AutoLab's own session). `algae_sim/plate/` (standard library) holds the 96-well truth, pipetting with error (commanded vs delivered, logged), edge-heavy evaporation, growth with the liquid height as the light path, faults, and a vertical-read plate reader. `scripts/plate_demo.py` runs a 12-level nitrate dose-response; 96 wells for 4 days take about 1 s. Nutrients stay illustrative (Steven, 2026-12-08). A subagent is modelling carbon supply on its own branch.
+
 ## 2026-12-08 — Nutrient-limited growth (plan slice 1): built, checked, not validated
 
 Droop N and P limitation in `nutrients.py`, off by default (the default batch's outputs are pinned, and all 72 benchmark rows reproduce). The rules were committed before the run, then the parameters, then the code ([validation-nutrients.md](validation-nutrients.md)). Against Pinto 2026's N:P runs it passes nitrate and phosphate removal and does no harm to early growth, but **fails the nitrogen response**: 0.66 against a measured 1.04. No published quota fixes it, because the high-N run overgrows once the logistic cap is off. Likely carbon (air-only aeration), not nitrogen, capped those cultures. The next step is Steven's call: model carbon supply, or keep nutrients as an illustrative feature for the plate screen.

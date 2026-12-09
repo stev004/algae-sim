@@ -33,6 +33,21 @@ AutoLab already has an assay path: `domain/protocols.py` has dispense, aspirate,
 - nothing in the contract says "load a new plate";
 - the QC check list is fixed and has no t = 0 read.
 
+### Spike result (2026-12-08): the culture contract, with one AutoLab change
+
+I read AutoLab's assay and culture paths (the AutoLab pinned at `176cebc`).
+
+- **The assay path doesn't fit.** Its protocol compiler is written for one colorimetric assay (reagent volume, concentration, incubation time, one read at the end). Its devices are built in-process, with no plug-in point for outside devices. A growth screen needs readings over days, which that path doesn't do.
+- **The culture path fits, unchanged, for:**
+  - wells as reactors (any number);
+  - nutrients as untracked controlled variables (QC checks setpoint tracking only for tracked ones);
+  - parallel batches of any size;
+  - plate building: `CultureRunner._apply_all` applies every replicate's setpoints and only then records `hold_started`, so the robot builds a group's wells first and the schedule starts after. In lockstep simulated time, building takes no device time; the robot's own time isn't modelled, which is a stated limit.
+- **Needs an AutoLab change (required for slice 4):** `RESOURCE_METRICS` in `culture/models.py` is a fixed map (`energy` → `energy_kwh`, `co2` → `co2_g`). A nutrient-cost objective (nitrate and phosphate dosed, to minimise) needs AutoLab to accept resource metrics a controller declares. This goes to AutoLab's own session; algae-sim doesn't edit AutoLab.
+- **Optional AutoLab changes:** a field for adapter-supplied layout metadata (the per-plate randomised well map) in evidence, and an inoculation (t = 0) reading. Until then the well map goes in the device's capture log, and inoculation checks are device fault codes.
+- **Plate-level conditions:** temperature and light are shared by every well on a plate, so they are device settings, not controlled variables. The screen's factors are per-well: nitrate and phosphate (and inoculum density if needed).
+- **Plate lifecycle:** a well is single-use. A command for a used well starts a new plate once every well of the current plate has finished. This is an adapter rule, recorded in the device's log.
+
 ## Slices (each one a PR with tests and a walkthrough)
 
 1. **Nutrient-limited growth (core, standard library). Its own PR.**

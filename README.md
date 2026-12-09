@@ -130,6 +130,7 @@ The injected faults in the demo config:
 | `algae_sim/reactor.py` | One step: sense → decide → actuate → physics; telemetry, energy, safe state, fault injection |
 | `algae_sim/records.py` | `run.json` and `telemetry.jsonl`, the instrument-capture format |
 | `algae_sim/device/` | Device firmware (`core.py`: reactor bank, limits, idempotent commands, device clock) and the HTTP device service (`service.py`) |
+| `algae_sim/plate/` | A 96-well plate as a simulated instrument: wells' true contents, pipetting with error (commanded vs delivered), evaporation and the edge effect, growth in an incubator, a vertical-read OD750 plate reader (`scripts/plate_demo.py`) |
 | `algae_sim/sila/` | SiLA 2 front door (optional extra): Feature definitions in `features/`, code generated from them in `generated/` (`scripts/generate_sila.sh`), implementations in `server.py` |
 | `algae_sim/pipeline/` | Data pipeline: parse/validate, raw + clean stores, ingest endpoint, uploader, per-hold analysis |
 | `algae_sim/azure/` | Azure version (optional extra): raw batches to Blob Storage, clean rows to Data Explorer, dedupe views and KQL report |
