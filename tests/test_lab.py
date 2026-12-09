@@ -182,6 +182,20 @@ class TestTwoSetsOfBooks:
         assert truth.wells["B1"].volume_ul == pytest.approx(200.0)
 
 
+    def test_hidden_over_delivery_spills_instead_of_aborting_a_safe_run(self):
+        # 300 + 60 uL fills a 360 uL well exactly on the robot's books. A +10 %
+        # bias over-delivers the first dispense, which only the truth knows about.
+        biased = Pipetting(cv_floor=0.0, cv_small_ul=0.0, bias=0.10)
+        truth = Plate(PlateSettings(seed=5, pipetting=biased))
+        robot = run(started(setup(), truth))
+        full = Recipe("A1", {"medium": 300.0, "inoculum": 60.0})
+        run(robot.run(compile_protocol([full], ("medium", "inoculum"))))
+        assert robot.commanded_ul("A1") == pytest.approx(360.0)
+        assert truth.wells["A1"].volume_ul == pytest.approx(360.0)  # capped by the spill
+        assert [d.stock for d in truth.log] == ["medium", "inoculum"]  # both delivered
+        assert truth.log[-1].spilled_ul == pytest.approx(330.0 + 66.0 - 360.0)
+
+
 class TestReaderBackend:
     def test_it_reads_plausible_od750_through_pylabrobot(self):
         truth = Plate(PlateSettings(seed=2))

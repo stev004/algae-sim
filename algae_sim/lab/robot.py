@@ -136,10 +136,12 @@ class Robot:
                                use_channels=channels, mix=mix)
 
         # The robot's books now say the commanded volume arrived. The truth plate
-        # decides what really did.
+        # decides what really did. Capacity was already checked on the commanded
+        # books (preflight and PyLabRobot), which is all a real robot can see; hidden
+        # over-delivery must not abort the step halfway, so the truth spills instead.
         stock = self.setup.source(step.stock).stock
         for well, volume in zip(step.wells, step.volumes_ul, strict=True):
-            self.truth.dispense(well, stock, volume)
+            self.truth.dispense(well, stock, volume, refuse_overfill=False)
 
         if step.discard_after:
             await handler.discard_tips()
