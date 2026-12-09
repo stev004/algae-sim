@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+import "SiLAFramework.proto";
+
+package sila2.io.github.algaesim.simulation.culturecontrol.v1;
+
+/* Run cultures on a bank of simulated photobioreactors. Holds are started by command; the device's local controllers then hold temperature, light and pH on their own, with no connection needed. Simulated and illustrative: not a validated model of a real reactor. */
+service CultureControl {
+  /* Start a hold: the reactor holds these setpoints until the hold is replaced by its owner, made safe, released by an operator, or reaches the device's maximum hold time. */
+  rpc ApplySetpoints (sila2.io.github.algaesim.simulation.culturecontrol.v1.ApplySetpoints_Parameters) returns (sila2.io.github.algaesim.simulation.culturecontrol.v1.ApplySetpoints_Responses) {}
+  /* Start a hold, follow it for the given number of hours, then make the reactor safe and report the result. In lockstep mode the command moves device time itself; in paced mode it waits for device time to pass. */
+  rpc RunCulture (sila2.io.github.algaesim.simulation.culturecontrol.v1.RunCulture_Parameters) returns (sila2.org.silastandard.CommandConfirmation) {}
+  /* Monitor the state of RunCulture */
+  rpc RunCulture_Info (sila2.org.silastandard.CommandExecutionUUID) returns (stream sila2.org.silastandard.ExecutionInfo) {}
+  /* Retrieve intermediate responses of RunCulture */
+  rpc RunCulture_Intermediate (sila2.org.silastandard.CommandExecutionUUID) returns (stream sila2.io.github.algaesim.simulation.culturecontrol.v1.RunCulture_IntermediateResponses) {}
+  /* Retrieve result of RunCulture */
+  rpc RunCulture_Result(sila2.org.silastandard.CommandExecutionUUID) returns (sila2.io.github.algaesim.simulation.culturecontrol.v1.RunCulture_Responses) {}
+  /* The reactors in this bank. */
+  rpc Get_ReactorIds (sila2.io.github.algaesim.simulation.culturecontrol.v1.Get_ReactorIds_Parameters) returns (sila2.io.github.algaesim.simulation.culturecontrol.v1.Get_ReactorIds_Responses) {}
+}
+
+/* Parameters for ApplySetpoints */
+message ApplySetpoints_Parameters {
+  sila2.org.silastandard.String ReactorId = 1;  /* Which reactor in the bank, e.g. reactor-1. */
+  sila2.org.silastandard.String CommandId = 2;  /* A client-chosen ID for this command. Resending the same ID with the same request is answered from the device's record and starts nothing new; reusing it for a different request is refused. */
+  sila2.org.silastandard.String ExperimentId = 3;  /* The client's experiment this hold belongs to; recorded with every measurement. */
+  sila2.org.silastandard.String Owner = 4;  /* Names the client that will own the hold. Only the owner may replace it. A guard against two clients driving one reactor by accident, not authentication. */
+  sila2.org.silastandard.Real Temperature = 5;  /* Temperature setpoint in degrees Celsius. */
+  sila2.org.silastandard.Real LightIntensity = 6;  /* Light intensity in micromole per square metre per second. */
+  sila2.org.silastandard.Real Ph = 7;  /* pH setpoint, held by dosing CO2 (dimensionless). */
+}
+
+/* Responses of ApplySetpoints */
+message ApplySetpoints_Responses {
+  sila2.org.silastandard.Integer HoldNumber = 1;  /* Which culture this is on the reactor, counting from 0. */
+  sila2.org.silastandard.Boolean Duplicate = 2;  /* True if this command ID had already been applied: the answer is the original one and nothing new started. */
+}
+
+/* Parameters for RunCulture */
+message RunCulture_Parameters {
+  sila2.org.silastandard.String ReactorId = 1;  /* Which reactor in the bank, e.g. reactor-1. */
+  sila2.org.silastandard.String CommandId = 2;  /* A client-chosen ID for this command. Resending the same ID with the same request is answered from the device's record and starts nothing new; reusing it for a different request is refused. */
+  sila2.org.silastandard.String ExperimentId = 3;  /* The client's experiment this hold belongs to; recorded with every measurement. */
+  sila2.org.silastandard.String Owner = 4;  /* Names the client that will own the hold. Only the owner may replace it. A guard against two clients driving one reactor by accident, not authentication. */
+  sila2.org.silastandard.Real Temperature = 5;  /* Temperature setpoint in degrees Celsius. */
+  sila2.org.silastandard.Real LightIntensity = 6;  /* Light intensity in micromole per square metre per second. */
+  sila2.org.silastandard.Real Ph = 7;  /* pH setpoint, held by dosing CO2 (dimensionless). */
+  sila2.org.silastandard.Real DurationHours = 8;  /* How long to run the culture, in hours of device time. */
+}
+
+/* Responses of RunCulture */
+message RunCulture_Responses {
+  sila2.org.silastandard.Real Od750 = 1;  /* Optical density at 750 nm read at the end of the run. */
+  sila2.org.silastandard.Real EnergyKwh = 2;  /* Heater and light energy used by the hold, in kilowatt hours. */
+  sila2.org.silastandard.Real Co2Grams = 3;  /* CO2 dosed to hold pH, in grams. */
+  repeated sila2.org.silastandard.String Faults = 4;  /* Fault codes raised during the run, such as heater_not_responding. */
+}
+
+/* Intermediate responses of RunCulture */
+message RunCulture_IntermediateResponses {
+  sila2.org.silastandard.Real ElapsedHours = 1;  /* Hours of the hold completed so far. */
+}
+
+/* Parameters for ReactorIds */
+message Get_ReactorIds_Parameters {
+}
+
+/* Responses of ReactorIds */
+message Get_ReactorIds_Responses {
+  repeated sila2.org.silastandard.String ReactorIds = 1;  /* The reactors in this bank. */
+}

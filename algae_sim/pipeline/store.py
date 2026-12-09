@@ -163,7 +163,7 @@ class Database:
         rejections = list(rejections)
         with self.lock, self.connection as db:
             for number, raw, row in rows:
-                content = _content_hash(row)
+                content = content_hash(row)
                 inserted = db.execute(
                     "insert or ignore into message_keys values (?, ?, ?, ?, ?)",
                     (row.device_id, row.sequence, row.kind, outcome.batch_id, content),
@@ -202,7 +202,7 @@ class Database:
         return outcome
 
 
-def _content_hash(row: Row) -> str:
+def content_hash(row: Row) -> str:
     """A fingerprint of everything a row says, to tell a true repeat from a reuse."""
     return hashlib.sha256(repr(row).encode()).hexdigest()
 

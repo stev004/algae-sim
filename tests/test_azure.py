@@ -16,6 +16,7 @@ from algae_sim.azure.records import (
     split_batch,
 )
 from algae_sim.pipeline.parse import parse_line
+from algae_sim.pipeline.store import content_hash
 from algae_sim.pipeline.uploader import IngestUnavailable, Uploader
 from tests.test_pipeline import captured_lines
 
@@ -45,6 +46,22 @@ class TestRecords:
         assert [r["reason"] for r in tables["Rejected"]] == [r["reason"] for r in rejected]
         assert "simulator_truth" not in json.dumps(tables)  # never leaves the parser
 
+    def test_rows_carry_the_local_store_fingerprint(self):
+        line = captured_lines(hours=1.0)[0]
+        _, first = record(parse_line(line), "b1", NOW)
+        _, resend = record(parse_line(line), "b2", NOW)
+        assert first["content_hash"] == content_hash(parse_line(line))
+        assert first["content_hash"] == resend["content_hash"]  # a resend is not a conflict
+
+    def test_a_reused_sequence_with_new_content_gets_a_new_fingerprint(self):
+        env = [json.loads(x) for x in captured_lines(hours=1.0) if '"environment"' in x]
+        original, reused = env[0], env[-1]
+        reused["sequence"] = original["sequence"]
+        _, a = record(parse_line(json.dumps(original)), "b", NOW)
+        _, b = record(parse_line(json.dumps(reused)), "b", NOW)
+        assert (a["device_id"], a["sequence"]) == (b["device_id"], b["sequence"])
+        assert a["content_hash"] != b["content_hash"]
+
     def test_batch_ids_are_content_addressed(self):
         a, b = batch(["x"]), batch(["y"])
         assert batch_id(a) == batch_id(batch(["x"])) != batch_id(b)
@@ -64,6 +81,20 @@ class TestSchema:
         assert "EnvironmentClean on table Environment" in kql
         assert "summarize arg_min(ingested_at, *) by device_id, sequence" in kql
         assert "policy ingestionbatching" in kql and "00:00:30" in kql
+
+    def test_schema_reports_reused_sequences_instead_of_hiding_them(self):
+        kql = schema_kql()
+        assert "SequenceConflicts()" in kql
+        assert "dcount(content_hash)" in kql and "where versions > 1" in kql
+        assert "sequence_conflicts = conflicts" in kql  # surfaced in PipelineHealth
+
+    def test_conflicts_are_keyed_like_the_local_store_across_both_tables(self):
+        # An OD message reusing an environment message's sequence is a conflict
+        # locally; grouping by table would hide it here.
+        conflicts = schema_kql().split("SequenceConflicts() {")[1].split("}")[0]
+        assert "union withsource=table_name Environment, Od" in conflicts
+        assert "by device_id, sequence" in conflicts
+        assert "by table_name" not in conflicts
 
 
 class FakeContainer:

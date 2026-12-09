@@ -6,15 +6,15 @@
 // default few minutes, so uploads show up quickly. Needs database admin.
 .alter database algae policy ingestionbatching '{"MaximumBatchingTimeSpan": "00:00:30", "MaximumNumberOfItems": 500, "MaximumRawDataSizeMB": 1024}'
 
-.create-merge table Environment (device_id: string, sequence: long, timestamp: datetime, command_id: string, experiment_id: string, hold_number: int, hold_elapsed_h: real, temperature_c: real, setpoint_c: real, light_umol_m2_s: real, heater_command: real, heater_applied: real, tripped: bool, safe_state: bool, energy_kwh: real, faults: dynamic, ph: real, ph_setpoint: real, co2_valve_open: bool, co2_g: real, batch_id: string, ingested_at: datetime)
+.create-merge table Environment (device_id: string, sequence: long, timestamp: datetime, command_id: string, experiment_id: string, hold_number: int, hold_elapsed_h: real, temperature_c: real, setpoint_c: real, light_umol_m2_s: real, heater_command: real, heater_applied: real, tripped: bool, safe_state: bool, energy_kwh: real, faults: dynamic, ph: real, ph_setpoint: real, co2_valve_open: bool, co2_g: real, content_hash: string, batch_id: string, ingested_at: datetime)
 
 .create-or-alter table Environment ingestion json mapping 'EnvironmentMapping'
-'[{"column":"device_id","path":"$.device_id"},{"column":"sequence","path":"$.sequence"},{"column":"timestamp","path":"$.timestamp"},{"column":"command_id","path":"$.command_id"},{"column":"experiment_id","path":"$.experiment_id"},{"column":"hold_number","path":"$.hold_number"},{"column":"hold_elapsed_h","path":"$.hold_elapsed_h"},{"column":"temperature_c","path":"$.temperature_c"},{"column":"setpoint_c","path":"$.setpoint_c"},{"column":"light_umol_m2_s","path":"$.light_umol_m2_s"},{"column":"heater_command","path":"$.heater_command"},{"column":"heater_applied","path":"$.heater_applied"},{"column":"tripped","path":"$.tripped"},{"column":"safe_state","path":"$.safe_state"},{"column":"energy_kwh","path":"$.energy_kwh"},{"column":"faults","path":"$.faults"},{"column":"ph","path":"$.ph"},{"column":"ph_setpoint","path":"$.ph_setpoint"},{"column":"co2_valve_open","path":"$.co2_valve_open"},{"column":"co2_g","path":"$.co2_g"},{"column":"batch_id","path":"$.batch_id"},{"column":"ingested_at","path":"$.ingested_at"}]'
+'[{"column":"device_id","path":"$.device_id"},{"column":"sequence","path":"$.sequence"},{"column":"timestamp","path":"$.timestamp"},{"column":"command_id","path":"$.command_id"},{"column":"experiment_id","path":"$.experiment_id"},{"column":"hold_number","path":"$.hold_number"},{"column":"hold_elapsed_h","path":"$.hold_elapsed_h"},{"column":"temperature_c","path":"$.temperature_c"},{"column":"setpoint_c","path":"$.setpoint_c"},{"column":"light_umol_m2_s","path":"$.light_umol_m2_s"},{"column":"heater_command","path":"$.heater_command"},{"column":"heater_applied","path":"$.heater_applied"},{"column":"tripped","path":"$.tripped"},{"column":"safe_state","path":"$.safe_state"},{"column":"energy_kwh","path":"$.energy_kwh"},{"column":"faults","path":"$.faults"},{"column":"ph","path":"$.ph"},{"column":"ph_setpoint","path":"$.ph_setpoint"},{"column":"co2_valve_open","path":"$.co2_valve_open"},{"column":"co2_g","path":"$.co2_g"},{"column":"content_hash","path":"$.content_hash"},{"column":"batch_id","path":"$.batch_id"},{"column":"ingested_at","path":"$.ingested_at"}]'
 
-.create-merge table Od (device_id: string, sequence: long, timestamp: datetime, command_id: string, experiment_id: string, hold_number: int, hold_elapsed_h: real, od750: real, saturated: bool, batch_id: string, ingested_at: datetime)
+.create-merge table Od (device_id: string, sequence: long, timestamp: datetime, command_id: string, experiment_id: string, hold_number: int, hold_elapsed_h: real, od750: real, saturated: bool, content_hash: string, batch_id: string, ingested_at: datetime)
 
 .create-or-alter table Od ingestion json mapping 'OdMapping'
-'[{"column":"device_id","path":"$.device_id"},{"column":"sequence","path":"$.sequence"},{"column":"timestamp","path":"$.timestamp"},{"column":"command_id","path":"$.command_id"},{"column":"experiment_id","path":"$.experiment_id"},{"column":"hold_number","path":"$.hold_number"},{"column":"hold_elapsed_h","path":"$.hold_elapsed_h"},{"column":"od750","path":"$.od750"},{"column":"saturated","path":"$.saturated"},{"column":"batch_id","path":"$.batch_id"},{"column":"ingested_at","path":"$.ingested_at"}]'
+'[{"column":"device_id","path":"$.device_id"},{"column":"sequence","path":"$.sequence"},{"column":"timestamp","path":"$.timestamp"},{"column":"command_id","path":"$.command_id"},{"column":"experiment_id","path":"$.experiment_id"},{"column":"hold_number","path":"$.hold_number"},{"column":"hold_elapsed_h","path":"$.hold_elapsed_h"},{"column":"od750","path":"$.od750"},{"column":"saturated","path":"$.saturated"},{"column":"content_hash","path":"$.content_hash"},{"column":"batch_id","path":"$.batch_id"},{"column":"ingested_at","path":"$.ingested_at"}]'
 
 .create-merge table Rejected (line: int, reason: string, detail: string, text: string, batch_id: string, ingested_at: datetime)
 
@@ -28,7 +28,9 @@
 
 // One row per message: resends and replays land twice in the raw tables,
 // and these views keep the first copy of each (device_id, sequence), the
-// same rule as the local SQLite store.
+// same rule as the local SQLite store. A later copy with *different*
+// content is not a resend: SequenceConflicts() lists those, as the local
+// store's sequence_conflict quarantine does.
 .create-or-alter materialized-view with (backfill=true) EnvironmentClean on table Environment
 {
     Environment | summarize arg_min(ingested_at, *) by device_id, sequence
@@ -74,12 +76,31 @@ HoldSummary() {
     | order by hold_number asc, device_id asc
 }
 
-// Batches, lines, rejections, and how many duplicates the views removed.
+// A (device_id, sequence) seen with more than one content: the device
+// reused a sequence number. The Clean views keep the first copy; this shows the rest.
+.create-or-alter function
+with (folder="report", docstring="Sequence numbers reused with different content")
+SequenceConflicts() {
+    // Keyed by (device_id, sequence) across both tables, as the local store is:
+    // an OD message reusing an environment message's number is a conflict too.
+    union withsource=table_name Environment, Od
+    | where isnotempty(content_hash)
+    | summarize copies = count(), versions = dcount(content_hash),
+                tables = make_set(table_name),
+                first_ingested = min(ingested_at), last_ingested = max(ingested_at)
+      by device_id, sequence
+    | where versions > 1
+    | order by device_id asc, sequence asc
+}
+
+// Batches, lines, rejections, duplicates removed, reused sequences.
 .create-or-alter function with (folder="report", docstring="Pipeline health counters")
 PipelineHealth() {
     let stored = toscalar(Environment | count) + toscalar(Od | count);
     let unique = toscalar(EnvironmentClean | count) + toscalar(OdClean | count);
+    let conflicts = toscalar(SequenceConflicts() | count);
     Batches
     | summarize batches = dcount(batch_id), lines = sum(lines), rejected = sum(rejected)
-    | extend rows_stored = stored, unique_messages = unique, duplicates_removed = stored - unique
+    | extend rows_stored = stored, unique_messages = unique, duplicates_removed = stored - unique,
+             sequence_conflicts = conflicts
 }

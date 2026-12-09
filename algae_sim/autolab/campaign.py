@@ -45,16 +45,26 @@ QC_WARMUP_H = 3.0
 QC_MAX_MEAN_DEVIATION_C = 1.0
 
 
+# Same bounds as configs/culture-algae-sim.yaml, so this loop searches the space the
+# full campaigns do. It predates culture contract v2 and leaves pH out: every batch
+# here holds the reactor's default pH setpoint (7.5).
+TEMPERATURE_RANGE_C = (20, 34)
+LIGHT_RANGE_UMOL_M2_S = (30, 400)
+
+
 def build_problem() -> OptimizationProblem:
     space = ParameterSpace(
         parameters={
             "temperature_setpoint": ContinuousParameter(
-                unit="degC", minimum=Decimal(20), maximum=Decimal(36), resolution=Decimal("0.1")
+                unit="degC",
+                minimum=Decimal(TEMPERATURE_RANGE_C[0]),
+                maximum=Decimal(TEMPERATURE_RANGE_C[1]),
+                resolution=Decimal("0.1"),
             ),
             "light_intensity": ContinuousParameter(
                 unit="micromole / meter ** 2 / second",
-                minimum=Decimal(30),
-                maximum=Decimal(400),
+                minimum=Decimal(LIGHT_RANGE_UMOL_M2_S[0]),
+                maximum=Decimal(LIGHT_RANGE_UMOL_M2_S[1]),
                 resolution=Decimal(1),
             ),
         }
