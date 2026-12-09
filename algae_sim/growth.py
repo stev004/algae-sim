@@ -181,10 +181,20 @@ def net_rate_per_h(
 
 
 def loss_rate_per_h(temperature_c: float, p: GrowthParams) -> float:
-    """Specific loss rate (1/h): maintenance, plus heat stress above t_max."""
-    return p.basal_loss_per_h + p.heat_stress_loss_per_h_per_c * max(
-        0.0, temperature_c - p.t_max_c
-    )
+    """Specific loss rate (1/h): maintenance respiration plus death from heat."""
+    return p.basal_loss_per_h + death_rate_per_h(temperature_c, p)
+
+
+def death_rate_per_h(temperature_c: float, p: GrowthParams) -> float:
+    """The part of the loss that is cells dying (heat stress above t_max).
+
+    Kept apart from maintenance because the two treat nutrients differently.
+    Maintenance (``basal_loss_per_h``, Kliphuis 2011) is respiration: living
+    cells burn some of their own carbon, so dry weight falls but their nitrogen
+    and phosphorus stay inside, and the quota rises. Dead cells take their
+    nutrients with them.
+    """
+    return p.heat_stress_loss_per_h_per_c * max(0.0, temperature_c - p.t_max_c)
 
 
 def step_biomass(

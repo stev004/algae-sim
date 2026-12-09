@@ -135,29 +135,34 @@ def step_nutrients(
     biomass_before_g_l: float,
     biomass_after_g_l: float,
     dt_s: float,
+    died_g_l: float = 0.0,
 ) -> None:
     """Advance uptake and quota dilution over one step, in place.
 
-    Uptake is limited to what's in the medium, so concentrations never go
-    negative. Element mass in cells is conserved through growth (dilution) and
-    through death (dead cells take their quota with them, so the quota of the
-    survivors doesn't change).
+    ``died_g_l`` is the biomass lost to *death* in the step (heat stress, a crash,
+    grazers), passed separately because growth and death happen in the same step
+    and the net change can't say how much of each: dead cells take their quota
+    with them, new cells share what the survivors hold. Maintenance respiration
+    is not death: it lowers dry weight while the cells keep their nutrients, so
+    it is left in the net change, where it raises the quota.
+
+    Uptake is limited both by what's in the medium and by the room left in the
+    cells, so concentrations never go negative and no quota passes ``quota_max``,
+    whatever the step length.
     """
     hours = dt_s / 3600
     x0 = biomass_before_g_l
+    x1 = biomass_after_g_l
     if x0 <= 0:
         return
+    died = min(max(died_g_l, 0.0), x0)
     for element in ("nitrogen", "phosphorus"):
         kinetics: NutrientKinetics = getattr(params, element)
         conc = getattr(state, f"{element}_mg_l")
         quota = getattr(state, f"{element}_quota")
-        taken_g_l = min(kinetics.uptake_per_h(conc, quota) * x0 * hours, conc / 1000)
-        x1 = biomass_after_g_l
-        if x1 <= 0:
-            new_quota = quota
-        elif x1 >= x0:
-            new_quota = (quota * x0 + taken_g_l) / x1  # new cells share what was held
-        else:
-            new_quota = quota + taken_g_l / x1  # the dead took their own quota with them
+        room_g_l = max(0.0, (kinetics.quota_max - quota) * (x0 - died))
+        taken_g_l = min(kinetics.uptake_per_h(conc, quota) * x0 * hours, conc / 1000, room_g_l)
+        held_g_l = quota * (x0 - died) + taken_g_l  # the dead took their share away
+        new_quota = quota if x1 <= 0 else min(kinetics.quota_max, held_g_l / x1)
         setattr(state, f"{element}_mg_l", max(0.0, conc - taken_g_l * 1000))
         setattr(state, f"{element}_quota", new_quota)
