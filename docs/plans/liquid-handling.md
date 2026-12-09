@@ -4,6 +4,8 @@
 
 **Status: agreed 2026-12-08** (Steven, on condition of an independent review; Fable reviewed it the same day and agreed with nine changes, folded in below and listed at the end).
 
+**Progress (2026-12-09):** slice 1 merged (#3; illustrative, the check failed the N response); the AutoLab spike is done (below), with the AutoLab change in AutoLab `0d11840`; slice 2 merged (#4). Carbon supply is on branch `carbon-supply` (no PR yet). **Next: slice 3.**
+
 ## The idea in one paragraph
 
 A liquid-handling robot mixes different nitrate and phosphate levels into a 96-well plate and inoculates every well with algae. The plate sits in an incubator; a plate reader reads OD750 every few hours. AutoLab proposes medium recipes, the robot builds them, and the results come back as evidence. Everything is simulated: the robot by [PyLabRobot](https://github.com/PyLabRobot/pylabrobot)'s simulator backend, the biology and the plate reader by algae-sim. It adds the skills a lab-automation role uses daily (deck layouts, tips, volumes, plate effects, two instruments working together) and fixes the growth model's biggest known gap: no nutrient limit.

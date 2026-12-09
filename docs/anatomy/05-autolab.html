@@ -1,0 +1,767 @@
+<title>AutoLab Benchmark Anatomy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+/* Layout: a single blueprint sheet. Title block, then one drawing (Fig 1), then one "detail" panel per idea:
+   takeaway → live diagram → equation → chose / rejected / breaks strip. Words are captions, never paragraphs.
+   Deliberately single-theme: a blueprint is blue in any room. */
+:root {
+  --bg: #0f3c6b;          /* cyanotype blue */
+  --bg-deep: #0b3159;
+  --grid: rgba(190, 220, 255, .07);
+  --grid-major: rgba(190, 220, 255, .13);
+  --line: #d6e8ff;        /* white linework */
+  --ink: #f2f8ff;
+  --muted: #8fb4dc;
+  --faint: rgba(214, 232, 255, .28);
+  --amber: #ffd27a;       /* light */
+  --red: #ff7a66;         /* redline */
+  --green: #8be0a4;       /* culture */
+  --f-title: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+  color: var(--ink); font: 400 15px/1.55 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px;
+}
+main { max-width: 820px; margin: 0 auto; display: grid; gap: 28px }
+h1, h2 { font-family: var(--f-title); text-transform: uppercase; letter-spacing: .04em; margin: 0; line-height: 1.05; text-wrap: balance }
+p { margin: 0 }
+code, .m { font-family: var(--f-mono); font-size: .86em }
+a { color: var(--amber) }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px }
+.lbl { font: 500 11px/1.3 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+
+/* sheet frame: double rule like a drawing border */
+.sheet { border: 1.5px solid var(--line); outline: 1px solid var(--faint); outline-offset: 4px; background: rgba(11, 49, 89, .55) }
+
+/* title block */
+.tb { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+.tb-title { padding: 18px 20px; display: grid; gap: 8px; border-right: 1.5px solid var(--line) }
+.tb-title h1 { font-size: clamp(38px, 8vw, 64px); font-weight: 700 }
+.tb-title p { color: var(--muted); max-width: 46ch }
+.tb-cells { display: grid; grid-template-columns: repeat(2, auto); align-content: stretch }
+.tb-cells div { padding: 8px 14px; border-bottom: 1px solid var(--faint); border-left: 1px solid var(--faint); display: grid; gap: 2px }
+.tb-cells b { font: 500 14px var(--f-mono); color: var(--ink) }
+.index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1.5px solid var(--line) }
+.index div { padding: 8px 10px; font: 600 15px/1.1 var(--f-title); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-left: 1px solid var(--faint) }
+.index div:first-child { border-left: 0 }
+.index span { display: block; font: 500 10px var(--f-mono); letter-spacing: .1em }
+.index .on { background: var(--line); color: var(--bg-deep) }
+
+/* panels */
+.panel { padding: 14px 16px 16px; display: grid; gap: 12px }
+.ph { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--faint); padding-bottom: 8px }
+.ph h2 { font-size: 26px; font-weight: 600 }
+.take { font-size: 18px; line-height: 1.4; max-width: 60ch }
+.take em { font-style: normal; color: var(--amber) }
+svg { display: block; width: 100%; height: auto; overflow: visible }
+svg text { font-family: var(--f-mono); fill: var(--muted); font-size: 10px }
+.split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: center }
+.note { font-size: 13.5px; color: var(--muted); display: grid; gap: 8px }
+.note b { color: var(--ink); font-weight: 500 }
+.eq { font: 400 14px var(--f-mono); border: 1px dashed var(--faint); padding: 8px 10px; overflow-x: auto; white-space: nowrap; color: var(--ink) }
+
+/* chose / rejected / breaks */
+.cr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--faint) }
+.cr div { padding: 9px 11px; font-size: 13.5px; line-height: 1.4; display: grid; gap: 4px; align-content: start; border-left: 1px solid var(--faint) }
+.cr div:first-child { border-left: 0 }
+.cr .ok .lbl { color: var(--green) }
+.cr .no .lbl { color: var(--muted) }
+.cr .no p { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint) }
+.cr .no p + p { text-decoration: none }
+.cr .bk .lbl { color: var(--red) }
+.where { font: 400 12px var(--f-mono); color: var(--muted) }
+.where b { color: var(--line); font-weight: 500 }
+
+/* controls */
+.ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px }
+.ctl label { display: grid; gap: 1px; font: 500 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+.ctl output { color: var(--amber); text-transform: none; letter-spacing: 0 }
+input[type=range] { width: 100%; accent-color: var(--amber) }
+
+/* gauges under fig 1 */
+.gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 0; border: 1px solid var(--faint) }
+.gauge { padding: 8px 10px; border-left: 1px solid var(--faint); display: grid; gap: 4px }
+.gauge:first-child { border-left: 0 }
+.gauge .bar { height: 6px; background: var(--faint); position: relative }
+.gauge .bar i { position: absolute; inset: 0 auto 0 0; background: var(--line) }
+.gauge b { font: 500 16px var(--f-mono) }
+.gauge.total b { font-size: 24px; color: var(--amber) }
+.gauge .x { font: 500 11px var(--f-mono); color: var(--muted) }
+
+/* timeline */
+.tlw { overflow-x: auto }
+.tl { display: grid; grid-template-columns: repeat(6, minmax(110px, 1fr)); min-width: 660px }
+.tl div { position: relative; padding: 30px 8px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--muted) }
+.tl div::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; border-top: 1.5px solid var(--line) }
+.tl div::after { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--bg); border: 1.5px solid var(--line) }
+.tl div.bad::after { border-color: var(--red); background: var(--red) }
+.tl div.bad { color: var(--red) }
+.tl time { display: block; font: 600 15px var(--f-title); text-transform: uppercase; color: var(--ink); letter-spacing: .04em }
+
+/* redlines */
+.red { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.red div { border: 1.5px solid var(--red); border-radius: 14px 4px 14px 4px; padding: 10px 12px 10px 40px; position: relative; font-size: 13.5px; line-height: 1.4; color: var(--ink) }
+.red div::before { content: attr(data-n); position: absolute; left: 10px; top: 9px; width: 20px; height: 18px; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--red); color: var(--bg-deep); font: 700 10px/22px var(--f-mono); text-align: center }
+.red b { color: var(--red); font-weight: 500; display: block }
+
+/* flashcards */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.card { border: 1px solid var(--line); min-height: 132px; padding: 12px; cursor: pointer; display: grid; align-content: space-between; gap: 8px; background: rgba(11, 49, 89, .6); text-align: left; color: var(--ink); font: 500 14px/1.35 var(--f-body) }
+.card .lbl { color: var(--amber) }
+.card .a { display: none; font-weight: 400; color: var(--muted); font-size: 13px }
+.card[aria-pressed="true"] { background: var(--line); color: var(--bg-deep) }
+.card[aria-pressed="true"] .q { display: none }
+.card[aria-pressed="true"] .a { display: block; color: var(--bg-deep) }
+.card[aria-pressed="true"] .lbl { color: var(--bg) }
+
+@media (max-width: 640px) {
+  .tb { grid-template-columns: minmax(0, 1fr) }
+  .tb-title { border-right: 0; border-bottom: 1.5px solid var(--line) }
+  .split, .cr, .red, .cards { grid-template-columns: minmax(0, 1fr) }
+  .cr div { border-left: 0; border-top: 1px solid var(--faint) }
+  .cr div:first-child { border-top: 0 }
+  .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .gauge { border-top: 1px solid var(--faint) }
+  .gauge.total { grid-column: 1 / -1 }
+  .index div { font-size: 12px; padding: 6px }
+}
+@keyframes rise { from { transform: translateY(0); opacity: .9 } to { transform: translateY(-160px); opacity: 0 } }
+.bub { animation: rise 3.4s linear infinite }
+@media (prefers-reduced-motion: reduce) { .bub { animation: none; opacity: 0 } }
+
+/* explanation scaffolding: why it exists / how to read / why this shape */
+.why { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; border-left: 3px solid var(--amber); padding: 7px 10px; background: rgba(255, 210, 122, .06); font-size: 14px; line-height: 1.45 }
+.why .lbl { color: var(--amber); padding-top: 2px }
+.read { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 13.5px; line-height: 1.45 }
+.read li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start }
+.read b { font-weight: 500; color: var(--amber) }
+.n { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--amber); color: var(--amber); font: 500 10.5px/17px var(--f-mono); text-align: center; display: inline-block; flex: none }
+.shape { border: 1px dashed var(--line); padding: 10px 12px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5 }
+.shape .lbl { color: var(--line) }
+.shape b { color: var(--amber); font-weight: 500 }
+.figread { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; border-top: 1px solid var(--faint); padding-top: 10px }
+@media (max-width: 640px) { .why { grid-template-columns: minmax(0, 1fr); gap: 2px } .figread { grid-template-columns: minmax(0, 1fr) } }
+
+/* ground-up ladder: each rung is one question answered, building to the chart */
+.ladder { display: grid; gap: 8px; border: 1px solid var(--faint); padding: 12px 14px; background: rgba(11, 49, 89, .45) }
+.ladder > .lbl { color: var(--amber) }
+.ladder ol { list-style: none; margin: 0; padding: 0; counter-reset: r; display: grid; gap: 0 }
+.ladder li { counter-increment: r; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; position: relative; padding-bottom: 12px }
+.ladder li::before { content: counter(r); grid-row: 1 / span 2; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); color: var(--ink); font: 500 11px/21px var(--f-mono); text-align: center; background: var(--bg-deep); position: relative; z-index: 1 }
+.ladder li::after { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--faint) }
+.ladder li:last-child { padding-bottom: 0 }
+.ladder li:last-child::after { display: none }
+.ladder li:last-child::before { border-color: var(--amber); color: var(--amber) }
+.ladder b { font-weight: 500; font-size: 15px; color: var(--ink); line-height: 1.35 }
+.ladder span { font-size: 14px; color: var(--muted); line-height: 1.5 }
+.ladder span em { font-style: normal; color: var(--amber) }
+
+/* fault toggles */
+.faults { display: flex; flex-wrap: wrap; gap: 8px }
+.fault { font: 500 12px var(--f-mono); color: var(--ink); background: transparent; border: 1.5px dashed var(--red); padding: 7px 10px; cursor: pointer; border-radius: 3px }
+.fault[aria-pressed="true"] { background: var(--red); color: var(--bg-deep); border-style: solid }
+#loop-status { color: var(--amber) }
+
+/* sheet 5 additions */
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.btn { font: 500 12px var(--f-mono); color: var(--bg-deep); background: var(--amber); border: 1.5px solid var(--amber); padding: 7px 12px; cursor: pointer; border-radius: 3px }
+.btn:hover { background: transparent; color: var(--amber) }
+.tl.tl8 { grid-template-columns: repeat(8, minmax(110px, 1fr)); min-width: 880px }
+@media (max-width: 640px) { .duo { grid-template-columns: minmax(0, 1fr) } }
+
+.index a { color: inherit; text-decoration: none; display: block }
+.index a:hover { color: var(--ink) }
+.index a:focus-visible { outline-offset: -2px }
+</style>
+
+<main>
+<!-- ═════════ TITLE BLOCK ═════════ -->
+<header class="sheet">
+  <div class="tb">
+    <div class="tb-title">
+      <span class="lbl">Anatomy of algae-sim</span>
+      <h1>AutoLab &amp; the audit</h1>
+      <p>How a real lab-automation system drives the simulated reactor, whether its optimiser actually helps, and what an outside audit changed.</p>
+    </div>
+    <div class="tb-cells">
+      <div><span class="lbl">Sheet</span><b>5 / 5</b></div>
+      <div><span class="lbl">Rev</span><b>17c8e72</b></div>
+      <div><span class="lbl">AutoLab pin</span><b>176cebc</b></div>
+      <div><span class="lbl">Status</span><b>Simulated only</b></div>
+      <div><span class="lbl">Runs</span><b>30 × 4 arms</b></div>
+      <div><span class="lbl">Scale</span><b>NTS</b></div>
+    </div>
+  </div>
+  <nav class="index" aria-label="Chapters">
+    <div><a href="https://claude.ai/artifact/9pbt6E21vkJQDsUXuX4cVF"><span>01</span>Physics</a></div>
+    <div><a href="https://claude.ai/artifact/KQJJLouuqvVG4BP67jPavV"><span>02</span>Reactor &amp; control</a></div>
+    <div><a href="https://claude.ai/artifact/S1JhU6K7V7frN8h9gqdirr"><span>03</span>The device</a></div>
+    <div><a href="https://claude.ai/artifact/WW2uTkGri9Jr97nWgWaZPo"><span>04</span>Pipeline &amp; Azure</a></div>
+    <div class="on" aria-current="page"><span>05</span>AutoLab &amp; audit</div>
+  </nav>
+</header>
+
+<!-- ═════════ START HERE ═════════ -->
+<section class="sheet panel" id="start">
+  <div class="ph"><h2>Start here · why plug into AutoLab?</h2><span class="lbl">read once</span></div>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Lab experiments are slow and expensive.</b><span>One algae culture takes 36 hours. You can't try every temperature, light and pH combination.</span></li>
+    <li><b>So choose the next experiment cleverly.</b><span>Look at what's worked so far and pick the most promising untried settings. That's what an optimiser does.</span></li>
+    <li><b>AutoLab is a separate project that does exactly this.</b><span>It proposes conditions, sends them to instruments, checks the results and learns from the good ones.</span></li>
+    <li><b>algae-sim is the instrument it drives.</b><span>A thin adapter in <code>algae_sim/autolab/</code> translates between them. AutoLab's own code is never edited from here.</span></li>
+    <li><b>Two honest questions follow.</b><span>Does the optimiser beat simply guessing at random? And does the whole system hold up when someone hostile goes looking for holes?</span></li>
+    <li><b>This sheet answers both.</b><span>A small but real edge, mostly from cheap thin cultures. And an audit that found real gaps, all now fixed and tested.</span></li>
+  </ol></div>
+</section>
+
+<!-- ═════════ FIG 5 ═════════ -->
+<section class="sheet panel" aria-label="Fig 5, a toy search playground">
+  <div class="ph"><h2>Fig 5 · Search, two ways</h2><span class="lbl">toy illustration · not AutoLab's TPE</span></div>
+  <div class="duo">
+    <svg id="p-mapA" viewBox="0 0 320 250" role="img" aria-label="Random search points on the growth landscape"></svg>
+    <svg id="p-mapB" viewBox="0 0 320 250" role="img" aria-label="Learn-from-best search points on the growth landscape"></svg>
+  </div>
+  <svg id="p-race" viewBox="0 0 660 170" role="img" aria-label="Best final OD found so far by each search"></svg>
+  <div class="faults" role="group" aria-label="Search controls">
+    <button class="btn" id="b-step">+1 experiment</button>
+    <button class="btn" id="b-run">Run to 18</button>
+    <button class="btn" id="b-new">New luck (seed)</button>
+  </div>
+  <ol class="read figread">
+    <li><span class="n">A</span><span>The map is the <b>growth landscape</b> from sheet 1: final OD after 36 h at each temperature and light. Brighter = denser culture. pH fixed at 7.5.</span></li>
+    <li><span class="n">B</span><span><b>Left: random.</b> Every experiment is a fresh guess anywhere on the map.</span></li>
+    <li><span class="n">C</span><span><b>Right: learn from the best.</b> 4 random guesses, then each new try is a nudge near the best so far, with smaller nudges over time.</span></li>
+    <li><span class="n">D</span><span>The race: <b>best OD found so far</b>. Try several seeds. On a smooth single hill like this, random often keeps up.</span></li>
+  </ol>
+  <p class="where">A toy hill-climber stands in for the idea of "learn from results". AutoLab uses Optuna's TPE (Detail 2). Real campaigns also score energy and CO₂, not just OD.</p>
+</section>
+
+<!-- ═════════ DETAIL 0 ═════════ -->
+<section class="sheet panel" id="d0">
+  <div class="ph"><h2>Detail 0 · The adapter boundary</h2><span class="lbl">who is allowed to do what</span></div>
+  <p class="take">AutoLab <em>proposes and judges</em>. The device <em>holds and protects</em>. The adapter only <em>translates</em>.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Two programs, written separately, must cooperate.</b><span>AutoLab knows experiments; algae-sim knows reactors. Neither should need the other's insides.</span></li>
+    <li><b>So they meet at a contract.</b><span>AutoLab's "culture contract v2" says what a culture controller must accept and report: setpoints for temperature, light and pH; telemetry; safe state.</span></li>
+    <li><b>The adapter is the only code that knows both sides.</b><span>It turns AutoLab's typed commands into the device's plain JSON and back.</span></li>
+    <li><b>AutoLab never touches the heater.</b><span>It sends one bounded setpoint command per reactor, then waits. The device's own thermostat and trips (sheet 2) do the rest.</span></li>
+    <li><b>Results only come back through a read-only sensor.</b><span>The OD probe adapter can measure, nothing else, and never reads the hidden true biomass.</span></li>
+    <li><b>Time is borrowed from AutoLab.</b><span>Before answering, the adapter steps the reactor to AutoLab's clock, so a 36 h culture runs in milliseconds.</span></li>
+  </ol></div>
+  <svg id="p-bound" viewBox="0 0 660 210" role="img" aria-label="AutoLab, the adapter and the device, with what crosses between them"></svg>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Adapter lives only in <code>algae_sim/autolab/</code>; AutoLab pinned to a commit</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Editing AutoLab to fit the simulator</p><p><span>two repos tangled; nothing proves the contract</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>the adapter starts choosing experiments or reading true state</p></div>
+  </div>
+  <p class="where"><b>autolab/controller.py</b> in-process adapter · <b>autolab/remote.py</b> HTTP adapter (sheet 3) · <b>autolab/_convert.py</b> shared translation · <b>autolab/sensor.py</b> OD probe · pin in <b>pyproject.toml</b></p>
+</section>
+
+<!-- ═════════ DETAIL 1 ═════════ -->
+<section class="sheet panel" id="d1">
+  <div class="ph"><h2>Detail 1 · QC before learning</h2><span class="lbl">bad data never teaches</span></div>
+  <p class="take">Every experiment runs on <em>3 reactors</em>. At least <em>2 must pass QC</em>, or the optimiser never sees it.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>An optimiser believes whatever you tell it.</b><span>Feed it one result from a broken heater and it may chase a fake "good" setting for the rest of the campaign.</span></li>
+    <li><b>So check each culture before it counts.</b><span>Did temperature and pH stay near the setpoint after warm-up? Enough telemetry? A final reading? No protection trip?</span></li>
+    <li><b>Look for contamination too.</b><span>Algae don't suddenly shrink or grow impossibly fast. An OD drop over 0.05, or growth over 0.5 /h, flags a likely invader (illustrative limits).</span></li>
+    <li><b>Grow three copies of every experiment.</b><span>Biological replicates. One bad reactor shouldn't throw away a whole 36 h experiment.</span></li>
+    <li><b>Two of three must pass.</b><span>Then the experiment counts, using the passing replicates. One of three, and it's recorded as QC_FAILED and not learned from.</span></li>
+    <li><b>The demo proves it with injected faults.</b><span>Heater failures and a stuck CO₂ valve hit chosen reactors in chosen experiments.</span></li>
+  </ol></div>
+  <svg id="p-qc" viewBox="0 0 660 230" role="img" aria-label="Four demo experiments, their replicate pass or fail, and whether the optimiser learns"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>Each row is one demo experiment; each square one <b>replicate reactor</b>.</span></li>
+    <li><span class="n">2</span><span><b>Red</b> squares failed QC, with the reason underneath.</span></li>
+    <li><span class="n">3</span><span>Right column: does the optimiser <b>learn</b> from it?</span></li>
+    <li><span class="n">4</span><span>Experiment 11 is sheet 2's pH latch, caught twice: by the device and by QC.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>3 replicates, 2-of-3 rule, per-replicate QC</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>One reactor per experiment</p><p><span>one fault wastes 36 h or poisons the model</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>QC limits are loose enough to pass a faulty culture</p></div>
+  </div>
+  <p class="where"><b>configs/culture-algae-sim.yaml</b> culture_design · culture_qc · fault settings · QC itself runs inside AutoLab</p>
+</section>
+
+<!-- ═════════ DETAIL 2 ═════════ -->
+<section class="sheet panel" id="d2">
+  <div class="ph"><h2>Detail 2 · How the optimiser chooses</h2><span class="lbl">TPE, the idea</span></div>
+  <p class="take">Split past results into <em>good</em> and <em>bad</em> piles. Try next where good results are dense and bad ones rare.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>At the start you know nothing.</b><span>So the first 8 of 18 experiments are random: a spread of starting points.</span></li>
+    <li><b>Then sort what you've seen.</b><span>The best few results go in a "good" pile, the rest in a "bad" pile.</span></li>
+    <li><b>Draw a smooth hill over each pile.</b><span>Where on the dial did the good ones cluster? Where did the bad ones? (A "Parzen estimator": a bump around each point, added up.)</span></li>
+    <li><b>Pick where good is likely and bad isn't.</b><span>The best candidate maximises good ÷ bad. That's the Tree-structured Parzen Estimator, TPE.</span></li>
+    <li><b>Run it, add the result, repeat.</b><span>Each new result reshapes both hills.</span></li>
+    <li><b>Three goals, not one.</b><span>AutoLab asks for high OD, low energy and low CO₂ at once, so "good" means not beaten on all three (Detail 3).</span></li>
+  </ol></div>
+  <div class="split">
+    <svg id="p-tpe" viewBox="0 0 320 200" role="img" aria-label="Good and bad density curves along temperature, and their ratio"></svg>
+    <div class="note">
+      <span class="lbl">How to read it</span>
+      <ol class="read">
+        <li><span class="n">1</span><span>Ticks on the axis: 10 past experiments by temperature. <b>Gold</b> = good pile, <b>white</b> = bad pile.</span></li>
+        <li><span class="n">2</span><span>Smooth hills drawn over each pile.</span></li>
+        <li><span class="n">3</span><span><b>Dashed</b>: good ÷ bad. Its peak is the next experiment.</span></li>
+      </ol>
+      <p class="where">Illustration on one dial with made-up points. Real TPE does this per parameter, using Optuna's defaults.</p>
+    </div>
+  </div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Optuna multi-objective TPE, 8 random start-up experiments, pinned sampler</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Gaussian-process sampler; tuned TPE</p><p><span>not tested: defaults only</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>start-up is too short to see the landscape, or too long to leave room to learn</p></div>
+  </div>
+  <p class="where">TPE lives in AutoLab (<b>OptunaStrategy</b>) · <b>autolab/benchmark.py</b> sets the arms · 4 start-up experiments: +3.3 % vs random, but 4 vs 8 directly is 18/30, p 0.12</p>
+</section>
+
+<!-- ═════════ DETAIL 3 ═════════ -->
+<section class="sheet panel" id="d3">
+  <div class="ph"><h2>Detail 3 · Scoring three goals at once</h2><span class="lbl">hypervolume</span></div>
+  <p class="take">A run's score is <em>how much of the outcome space its results beat</em>.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>You want dense cultures, cheaply.</b><span>High OD, low energy, low CO₂. These pull against each other.</span></li>
+    <li><b>Some results are simply worse.</b><span>If another culture had higher OD <em>and</em> used less energy and CO₂, this one is "dominated".</span></li>
+    <li><b>The undominated ones form a front.</b><span>The Pareto front: each is the best trade-off for some taste.</span></li>
+    <li><b>Measure the space behind the front.</b><span>From a fixed worst-case corner (OD 0, 7.2 kWh, 36 g CO₂: the device flat out for 36 h), how much does the front cover? Bigger is better.</span></li>
+    <li><b>That corner was fixed from device limits, before any runs.</b><span>So the score can't be tuned to flatter a result.</span></li>
+    <li><b>The catch: a cheap, thin culture still adds area.</b><span>An OD 0.4 culture using little energy counts. That catch matters in Detail 5.</span></li>
+  </ol></div>
+  <div class="split">
+    <svg id="p-hv" viewBox="0 0 320 210" role="img" aria-label="One run's 18 results on OD versus energy, with the area they dominate"></svg>
+    <div class="note">
+      <span class="lbl">How to read it</span>
+      <ol class="read">
+        <li><span class="n">1</span><span>Each dot is one real experiment from benchmark run 0 (optimiser arm): <b>OD up, energy left</b> is good.</span></li>
+        <li><span class="n">2</span><span><b>Gold</b> dots are the front; nothing beats them on both.</span></li>
+        <li><span class="n">3</span><span>Shaded: the area they dominate back to the corner. The bottom-left dots are cheap thin cultures, and they add area too.</span></li>
+      </ol>
+      <p class="where">2-D slice for illustration. The real score is 3-D (CO₂ too) and normalised.</p>
+    </div>
+  </div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Hypervolume, reference from device limits; best OD as a second score</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Best OD alone</p><p><span>unfair: the optimiser was asked for all three goals</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>you only want useful densities: thin cultures inflate the score</p></div>
+  </div>
+  <p class="where"><b>autolab/benchmark.py</b> hypervolume · reference point OD 0, 7.2 kWh, 36 g · ideal OD 4.0 (sensor ceiling)</p>
+</section>
+
+<!-- ═════════ DETAIL 4 ═════════ -->
+<section class="sheet panel" id="d4">
+  <div class="ph"><h2>Detail 4 · A fair race</h2><span class="lbl">30 paired runs</span></div>
+  <p class="take">Same budget, <em>same simulated world</em>, 30 times over. Compare each pair, not the averages.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>One race proves nothing.</b><span>Random search might get lucky once. Run it 30 times.</span></li>
+    <li><b>Give every method the same luck.</b><span>Run <i>k</i> uses device seed <i>k</i> + 1 for all arms, so sensor noise and replicates match. Differences come from strategy.</span></li>
+    <li><b>Same budget for everyone.</b><span>18 experiments × 3 reactors × 36 h. Random: uniform guesses. Grid: 3 temperatures × 3 lights × 2 pH, in fixed order.</span></li>
+    <li><b>Keep the optimiser's own luck independent.</b><span>Each trial's sampler seed is a hash of campaign seed and trial number (<code>sha256-v1</code>). The old "seed + trial" scheme let neighbouring runs share start-up designs.</span></li>
+    <li><b>Score the difference inside each pair.</b><span>Optimiser minus random, run by run. 30 differences.</span></li>
+    <li><b>Ask: could these differences be chance?</b><span>Randomly flip each difference's sign 20,000 times. If the real median beats almost all the shuffles, it's not luck. That's the p-value.</span></li>
+  </ol></div>
+  <svg id="p-prog" viewBox="0 0 660 230" role="img" aria-label="Median best OD so far against experiments for four arms"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>Median over 30 runs of the <b>best OD found so far</b>, real committed data.</span></li>
+    <li><span class="n">2</span><span>Shaded: the <b>8 random start-up</b> experiments. Optimiser and random should overlap here.</span></li>
+    <li><span class="n">3</span><span>The <b>grid</b> climbs in steps: its better points come late in its fixed order.</span></li>
+    <li><span class="n">4</span><span>Random search ends <b>slightly higher</b> on best OD (1.27 vs 1.25).</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Paired runs; sign-flip permutation test on the median; bootstrap CI</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>t-test; mean-based test (until 16 Nov)</p><p><span>30 differences need not be normal; headline used the median</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>arms don't share worlds: noise differences masquerade as strategy</p></div>
+  </div>
+  <p class="where"><b>autolab/benchmark.py</b> run · analyse · <b>docs/benchmark/observations.jsonl</b> (2,160 experiments) · <b>summary.json</b></p>
+</section>
+
+<!-- ═════════ DETAIL 5 ═════════ -->
+<section class="sheet panel" id="d5">
+  <div class="ph"><h2>Detail 5 · The result, and where it comes from</h2><span class="lbl">+2.4 %, mostly thin cultures</span></div>
+  <p class="take">The optimiser beats random by <em>+2.4 %</em> on hypervolume, but the edge <em>fades above OD 0.8</em>.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>The headline: small but consistent.</b><span>+2.4 % hypervolume over random, better in 24 of 30 runs, p 0.001. Against the grid: +12.7 %, 30 of 30.</span></li>
+    <li><b>But hypervolume rewards cheap thin cultures.</b><span>So ask where the gain lands.</span></li>
+    <li><b>Count only useful densities.</b><span>Above OD 0.8 the edge is +1.6 % (p 0.10); above 1.0, +1.0 % (p 0.79). Not significant.</span></li>
+    <li><b>It spends its guesses in the cheap corner.</b><span>72 % of its model-guided proposals give OD below 1.0, against 53 % for random.</span></li>
+    <li><b>At a useful density it's not cheaper.</b><span>At OD ≥ 1.2 its cheapest culture used <em>more</em> CO₂: 10.6 g vs 8.8 g (Wilcoxon p 0.001).</span></li>
+    <li><b>Why random is strong here.</b><span>The surface is one smooth broad hill (sheet 1's curves). 18 random points in three dimensions land near it.</span></li>
+  </ol></div>
+  <svg id="p-forest" viewBox="0 0 660 230" role="img" aria-label="Median paired differences with 95 percent intervals, relative to the baseline median"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>Each row: <b>median paired difference</b>, as % of the baseline's median. Right of zero favours the optimiser.</span></li>
+    <li><span class="n">2</span><span>Bars: the <b>95 % bootstrap interval</b>. Crossing zero means "could be no difference".</span></li>
+    <li><span class="n">3</span><span>Bottom rows: hypervolume counting only cultures above an OD threshold (no intervals published).</span></li>
+    <li><span class="n">4</span><span>The red row went <b>the wrong way</b> for the optimiser.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Report the edge and its source; threshold checks labelled as after-the-fact diagnostics</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Headline +2.4 % alone</p><p><span>true, but it hides that the gain is thin cultures</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>a campaign wants useful cultures: say so in the objective, e.g. a minimum-OD constraint</p></div>
+  </div>
+  <p class="where"><b>docs/benchmark.md</b> · <b>scripts/audit_checks.py</b> (threshold and physical-unit checks)</p>
+</section>
+
+<!-- ═════════ DETAIL 6 ═════════ -->
+<section class="sheet panel" id="d6">
+  <div class="ph"><h2>Detail 6 · Parallel batches</h2><span class="lbl">AutoLab stage 8</span></div>
+  <p class="take">Three experiments at once: <em>6 rounds of culture instead of 18</em>, for about the same result.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Waiting is the real cost.</b><span>18 experiments one at a time is 18 × 36 h: 27 days.</span></li>
+    <li><b>With 9 reactors you can run 3 experiments together.</b><span>Three groups of three replicates.</span></li>
+    <li><b>But the optimiser must propose 3 before seeing any results.</b><span>Naively, all three would land on the same promising spot.</span></li>
+    <li><b>Trick: the "constant liar".</b><span>Pretend each pending proposal already came back bad, so the next one is pushed elsewhere. The three spread out.</span></li>
+    <li><b>Does it cost search quality?</b><span>At equal experiments the interval is −1.0 % to +1.6 % of one-at-a-time. At most about 1 % worse, maybe nothing.</span></li>
+    <li><b>The price is hardware.</b><span>Three times the reactors at once. At equal culture time, batches are ahead in 30 of 30 runs.</span></li>
+  </ol></div>
+  <svg id="p-batch" viewBox="0 0 660 170" role="img" aria-label="18 sequential rounds versus 6 rounds of three"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>Each square is one experiment (3 reactors × 36 h). Left to right is <b>calendar time</b>.</span></li>
+    <li><span class="n">2</span><span>Shaded squares are <b>random start-up</b>. Batching rounds up to 9, as AutoLab switches only between rounds.</span></li>
+    <li><span class="n">3</span><span>Batching finishes at round 6. One at a time is still going.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Batches of 3 on 9 reactors, constant liar</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>"Rounds to reach the median" measure</p><p><span>half of runs miss any median by definition</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>reactor positions differ (light, edge heating): slots confound groups</p></div>
+  </div>
+  <p class="where"><b>autolab/benchmark.py</b> <code>--arms batch</code> · <code>batch_size: 1</code> reproduced byte-identical results when stage 8 landed (AutoLab 796aed3)</p>
+</section>
+
+<!-- ═════════ DETAIL 7 ═════════ -->
+<section class="sheet panel" id="d7">
+  <div class="ph"><h2>Detail 7 · The audit</h2><span class="lbl">16 Nov 2026</span></div>
+  <p class="take">An outside review, written as a lab-automation lead, <em>reproduced real gaps</em>. Each fix has a test that fails without it.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>You can't mark your own homework.</b><span>The person who built a system shares its blind spots.</span></li>
+    <li><b>So hand it to someone whose job is to break it.</b><span>The audit tried hostile clients, broken sensors, lost state and overstated claims.</span></li>
+    <li><b>Every finding became a failing test first.</b><span>Reproduce the gap, then fix it, then the test passes. That's the proof it's fixed.</span></li>
+    <li><b>The science claims were corrected too.</b><span>Validation became "calibration, not validation"; the benchmark edge got its source spelled out (Detail 5).</span></li>
+    <li><b>Where the reviewer was wrong, the docs say so.</b><span>The edge fades above OD 0.8 but doesn't clearly reverse; that depends on the scoring choice.</span></li>
+    <li><b>AutoLab's own findings went to AutoLab.</b><span>Fixed in its own repository, then re-pinned here at <code>176cebc</code>.</span></li>
+  </ol></div>
+  <svg id="p-audit" viewBox="0 0 660 300" role="img" aria-label="Audit findings grouped by sheet, each with its fix"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>Each row: a gap the audit <b>reproduced</b> (red), and the fix (green).</span></li>
+    <li><span class="n">2</span><span>Left tag: which <b>sheet</b> explains it.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Fix with a reproducing test; correct the claims in public docs</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Quietly patching</p><p><span>no proof the gap was real or that it's gone</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>a fix lands without a test that failed before it</p></div>
+  </div>
+  <p class="where"><b>tests/test_device_safety.py</b> · <b>tests/test_pipeline_safety.py</b> · <b>docs/case-study.md</b> §6 · commits <b>08cc298</b> <b>06bc8e3</b> <b>3d15136</b></p>
+</section>
+
+<!-- ═════════ REVISIONS ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Revision history</h2><span class="lbl">git log, AutoLab and benchmark</span></div>
+  <div class="tlw"><div class="tl tl8">
+    <div><time>8 Nov</time>Refocus as AutoLab's simulated bioreactor</div>
+    <div><time>9 Nov</time>Stage-6 campaigns: replicates, resume, contamination screens</div>
+    <div><time>11 Nov</time>Culture contract v2: pH held by CO₂</div>
+    <div><time>13 Nov</time>Benchmark: TPE vs random vs grid</div>
+    <div class="bad"><time>14 Nov</time>Model fails real data; self-shading added, benchmark rerun</div>
+    <div><time>15 Nov</time>Parallel batches (stage 8)</div>
+    <div class="bad"><time>16 Nov</time>Audit: safety gaps, overstated claims</div>
+    <div><time>16 Nov</time>Fixes, median test, re-pin 176cebc, rerun</div>
+  </div></div>
+</section>
+
+<!-- ═════════ REDLINES ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Redlines · honest status</h2><span class="lbl">say these before they're asked</span></div>
+  <div class="red">
+    <div data-n="1"><b>Simulator only</b>Every benchmark number is about a simulated reactor. No hardware has run.</div>
+    <div data-n="2"><b>The model's temperature curve is wrong</b>It ranks temperatures nearly backwards for the real strain (sheet 1). The real best conditions would lie elsewhere.</div>
+    <div data-n="3"><b>Mild noise, no failures</b>Real cultures vary between batches and lose experiments. That could erase a 3 % edge.</div>
+    <div data-n="4"><b>Narrow test</b>One strain, one budget, one search space, default TPE, a hand-designed grid.</div>
+  </div>
+</section>
+
+<!-- ═════════ QUIZ ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Teach-back</h2><span class="lbl">tap a card to flip</span></div>
+  <div class="cards">
+    <button class="card" aria-pressed="false"><span class="lbl">Q1 · boundary</span><span class="q">What is AutoLab not allowed to do to the reactor?</span><span class="a">Touch the heater or read true state. It sends bounded setpoints, then reads telemetry and a read-only OD sensor.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q2 · QC</span><span class="q">Why three replicates and a 2-of-3 rule?</span><span class="a">One faulty reactor shouldn't waste 36 h or teach the optimiser a fake result. Fewer than 2 passing: not learned from.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q3 · TPE</span><span class="q">How does TPE pick the next experiment?</span><span class="a">Split results into good and bad, smooth each into a density, pick where good ÷ bad is highest.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q4 · pairing</span><span class="q">Why pair the runs by seed?</span><span class="a">Every method faces the same noise and replicates, so a difference within a pair comes from strategy, not luck.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q5 · result</span><span class="q">The optimiser wins by 2.4 %. What's the catch?</span><span class="a">The gain is cheap thin cultures. Above OD 0.8 it's not significant, and at OD ≥ 1.2 it used more CO₂.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q6 · batches</span><span class="q">How do 3 parallel proposals avoid piling up?</span><span class="a">Constant liar: pending proposals are treated as bad results, pushing the next proposal elsewhere.</span></button>
+  </div>
+</section>
+
+<p class="where">Benchmark charts use committed data in <a href="https://github.com/stev004/algae-sim">docs/benchmark/</a> at 17c8e72. Fig 5 and the TPE sketch are toy illustrations. End of the guide.</p>
+</main>
+
+<script>
+// Sheet 5. Benchmark charts use committed numbers from docs/benchmark/ and docs/benchmark.md (commit 17c8e72).
+// Fig 5 and the TPE sketch are toy illustrations. Growth model: JS copy of growth.py defaults.
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (parent) parent.append(e); return e; };
+const txt = (s, a, parent) => { const e = el("text", a, parent); e.textContent = s; return e; };
+const mark = (parent, n, x, y) => { const g = el("g", {}, parent); el("circle", { cx: x, cy: y, r: 8, fill: "var(--bg-deep)", stroke: "var(--amber)", "stroke-width": 1.4 }, g); txt(n, { x, y: y + 3.5, "text-anchor": "middle", style: "fill:var(--amber);font-size:10px;font-weight:500" }, g); };
+const pathOf = (pts, sx, sy) => pts.map((p, i) => (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1)).join("");
+function axes(svg, o) {
+  const g = el("g", {}, svg), L = o.x0 ?? 34, T = o.y0 ?? 24, W = o.w ?? 276, H = o.h ?? 126;
+  const sx = v => L + (v - o.xmin) / (o.xmax - o.xmin) * W, sy = v => T + H - (v - o.ymin) / (o.ymax - o.ymin) * H;
+  for (const v of o.xt) { el("line", { x1: sx(v), y1: T, x2: sx(v), y2: T + H, stroke: "var(--grid-major)" }, g); txt(v, { x: sx(v), y: T + H + 13, "text-anchor": "middle" }, g); }
+  for (const v of o.yt) { el("line", { x1: L, y1: sy(v), x2: L + W, y2: sy(v), stroke: "var(--grid-major)" }, g); txt(v, { x: L - 5, y: sy(v) + 3, "text-anchor": "end" }, g); }
+  el("path", { d: `M${L} ${T} V${T + H} H${L + W}`, fill: "none", stroke: "var(--line)", "stroke-width": 1.2 }, g);
+  if (o.xl) txt(o.xl, { x: L + W, y: T + H + 26, "text-anchor": "end" }, g);
+  if (o.yl) txt(o.yl, { x: L, y: T - 12, style: "fill:var(--ink)" }, g);
+  return { g, sx, sy, L, T, W, H };
+}
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+
+// ── growth model (growth.py defaults, pH 7.5 → factor 1) ──
+const P = { muMax: .08, tMin: 2.2, tOpt: 28.9, tMax: 42.8, iOpt: 142, iK: 23.5, xMax: 2.3, basal: .007, k: .228, L: .05 };
+const fT = t => { if (t <= P.tMin || t >= P.tMax) return 0; const n = (t - P.tMax) * (t - P.tMin) ** 2, d = (P.tOpt - P.tMin) * ((P.tOpt - P.tMin) * (t - P.tOpt) - (P.tOpt - P.tMax) * (P.tOpt + P.tMin - 2 * t)); return Math.max(0, n / d); };
+const fI = i => i <= 0 ? 0 : i / (i + P.iK * (i / P.iOpt - 1) ** 2);
+function shaded(i0, x) { const a = P.k * x * 1000, dz = P.L / 16; let s = 0; for (let j = 0; j < 16; j++) s += fI(i0 * Math.exp(-a * (j + .5) * dz)); return s / 16; }
+function finalOD(T, I) {           // 36 h batch from 0.05 g/L, half-hour Euler steps
+  let x = .05; const ft = fT(T);
+  for (let s = 0; s < 72; s++) { const r = P.muMax * ft * shaded(I, x) * (1 - x / P.xMax) - P.basal; x = Math.max(0, x * (1 + r * .5)); }
+  return 3.2 * x;
+}
+const TR = [20, 34], IR = [30, 400], NX = 28, NY = 24;
+const LAND = []; let LMAX = 0;
+for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const T = TR[0] + (i + .5) / NX * (TR[1] - TR[0]), I = IR[0] + (j + .5) / NY * (IR[1] - IR[0]), v = finalOD(T, I); LAND.push([i, j, v]); LMAX = Math.max(LMAX, v); }
+
+// ── Fig 5 search state ──
+let seed = 3, N = 0, runs;
+function plan(seed) {
+  const r = rng(seed), rand = [], guided = [];
+  for (let n = 0; n < 18; n++) { const T = TR[0] + r() * (TR[1] - TR[0]), I = IR[0] + r() * (IR[1] - IR[0]); rand.push([T, I, finalOD(T, I)]); }
+  for (let n = 0; n < 18; n++) {
+    if (n < 4) { guided.push(rand[n]); continue; }
+    const best = guided.reduce((b, p) => p[2] > b[2] ? p : b), shrink = .25 * Math.pow(.82, n - 4);
+    const T = Math.min(TR[1], Math.max(TR[0], best[0] + gauss(r) * shrink * (TR[1] - TR[0])));
+    const I = Math.min(IR[1], Math.max(IR[0], best[1] + gauss(r) * shrink * (IR[1] - IR[0])));
+    guided.push([T, I, finalOD(T, I)]);
+  }
+  return { rand, guided };
+}
+function drawMap(id, pts, title, letter) {
+  const svg = document.getElementById(id); svg.replaceChildren();
+  const a = axes(svg, { x0: 38, y0: 26, w: 270, h: 186, xmin: TR[0], xmax: TR[1], ymin: IR[0], ymax: IR[1], xt: [20, 24, 28, 32], yt: [100, 200, 300, 400], xl: "temperature °C", yl: title + " · up: light µmol/m²/s" });
+  const cw = a.W / NX, ch = a.H / NY;
+  LAND.forEach(([i, j, v]) => el("rect", { x: a.L + i * cw, y: a.T + a.H - (j + 1) * ch, width: cw + .3, height: ch + .3, fill: "var(--amber)", "fill-opacity": (.04 + .5 * (v / LMAX) ** 2).toFixed(3) }, a.g));
+  const shown = pts.slice(0, N);
+  let bi = -1; shown.forEach((p, k) => { if (bi < 0 || p[2] > shown[bi][2]) bi = k; });
+  shown.forEach(([T, I], k) => { el("circle", { cx: a.sx(T), cy: a.sy(I), r: 3, fill: k === N - 1 ? "var(--amber)" : "var(--line)", stroke: "var(--bg-deep)" }, a.g); });
+  if (bi >= 0) el("circle", { cx: a.sx(shown[bi][0]), cy: a.sy(shown[bi][1]), r: 7, fill: "none", stroke: "var(--green)", "stroke-width": 1.6 }, a.g);
+  mark(a.g, letter, a.L + a.W - 10, a.T + 10);
+  if (letter === "B") mark(a.g, "A", a.L + 12, a.T + 10);
+}
+function drawRace() {
+  const svg = document.getElementById("p-race"); svg.replaceChildren();
+  const a = axes(svg, { x0: 52, y0: 22, w: 592, h: 110, xmin: 1, xmax: 18, ymin: 0, ymax: Math.ceil(LMAX * 10) / 10, xt: [1, 4, 8, 12, 18], yt: [0, Math.round(LMAX * 5) / 10, Math.ceil(LMAX * 10) / 10], xl: "experiment", yl: "best final OD so far" });
+  el("rect", { x: a.sx(1), y: a.T, width: a.sx(4) - a.sx(1), height: a.H, fill: "var(--line)", "fill-opacity": .07 }, a.g);
+  txt("shared start", { x: a.sx(2.5), y: a.T + a.H - 6, "text-anchor": "middle" }, a.g);
+  const curve = pts => { let b = 0; return pts.slice(0, N).map((p, k) => [k + 1, b = Math.max(b, p[2])]); };
+  [[runs.rand, "var(--line)", "random"], [runs.guided, "var(--amber)", "learn from best"]].forEach(([pts, c, l], k) => {
+    const cv = curve(pts); if (!cv.length) return;
+    el("path", { d: pathOf(cv, a.sx, a.sy), fill: "none", stroke: c, "stroke-width": 2 }, a.g);
+    const last = cv[cv.length - 1], end = last[0] > 13; txt(`${l} ${last[1].toFixed(2)}`, { x: a.sx(last[0]) + (end ? -6 : 6), y: a.sy(last[1]) + (k ? 14 : -6), "text-anchor": end ? "end" : "start", style: `fill:${c}` }, a.g);
+  });
+  el("line", { x1: a.L, x2: a.L + a.W, y1: a.sy(LMAX), y2: a.sy(LMAX), stroke: "var(--green)", "stroke-dasharray": "3 3" }, a.g);
+  txt(`peak of the map ${LMAX.toFixed(2)}`, { x: a.L + a.W - 24, y: a.sy(LMAX) - 4, "text-anchor": "end", style: "fill:var(--green)" }, a.g);
+  mark(a.g, "D", a.L + a.W - 10, a.T + a.H - 10);
+}
+function drawFig() { drawMap("p-mapA", runs.rand, "random search", "B"); drawMap("p-mapB", runs.guided, "learn from the best", "C"); drawRace(); }
+document.getElementById("b-step").addEventListener("click", () => { N = Math.min(18, N + 1); drawFig(); });
+document.getElementById("b-run").addEventListener("click", () => { N = 18; drawFig(); });
+document.getElementById("b-new").addEventListener("click", () => { seed += 1; runs = plan(seed); N = 4; drawFig(); });
+runs = plan(seed); N = 4;
+
+// ── Detail 0: boundary ──
+function drawBound() {
+  const svg = document.getElementById("p-bound"); svg.replaceChildren();
+  const defs = el("defs", {}, svg), m = el("marker", { id: "ba", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0 1 L9 5 L0 9", fill: "none", stroke: "var(--amber)", "stroke-width": 1.4 }, m);
+  const box = (x, w, title, lines, dash) => { el("rect", { x, y: 20, width: w, height: 170, fill: "var(--bg-deep)", stroke: "var(--line)", "stroke-width": 1.5, "stroke-dasharray": dash || "none" }, svg); txt(title, { x: x + w / 2, y: 40, "text-anchor": "middle", style: "fill:var(--ink);font-size:12px;font-weight:500;letter-spacing:.08em" }, svg); lines.forEach((l, i) => txt(l, { x: x + w / 2, y: 60 + i * 15, "text-anchor": "middle" }, svg)); };
+  box(10, 170, "AUTOLAB", ["proposes conditions", "QC on every replicate", "learns from passes", "records evidence"]);
+  box(250, 150, "ADAPTER", ["translates types", "steps device clock", "chooses nothing"], "5 4");
+  box(470, 180, "DEVICE", ["thermostat, pH loop", "trips and cutout", "OD probe", ""]);
+  el("rect", { x: 500, y: 128, width: 120, height: 48, fill: "none", stroke: "var(--red)", "stroke-dasharray": "4 3" }, svg);
+  txt("true state", { x: 560, y: 148, "text-anchor": "middle", style: "fill:var(--red)" }, svg);
+  txt("never crosses", { x: 560, y: 163, "text-anchor": "middle", style: "fill:var(--red)" }, svg);
+  const arrow = (y, dir, label) => { [[180, 250], [400, 470]].forEach(([x1, x2]) => el("path", { d: dir > 0 ? `M${x1 + 2} ${y} H${x2 - 3}` : `M${x2 - 2} ${y} H${x1 + 3}`, stroke: "var(--amber)", "stroke-width": 1.4, "marker-end": "url(#ba)" }, svg)); txt(label, { x: 215, y: y - 5, "text-anchor": "middle", style: "fill:var(--amber);font-size:9px" }, svg); };
+  arrow(115, 1, "setpoints"); arrow(140, -1, "telemetry"); arrow(165, -1, "OD reading");
+  txt("bounded · once", { x: 435, y: 110, "text-anchor": "middle", style: "fill:var(--muted);font-size:9px" }, svg);
+  txt("read-only", { x: 435, y: 160, "text-anchor": "middle", style: "fill:var(--muted);font-size:9px" }, svg);
+}
+
+// ── Detail 1: QC demo (README fault table) ──
+function drawQc() {
+  const svg = document.getElementById("p-qc"); svg.replaceChildren();
+  const rows = [
+    ["Exp 1", [1, 0, 1], ["", "temperature_control", ""], true, "2 of 3 pass"],
+    ["Exp 4", [0, 0, 1], ["heater failed", "heater failed", ""], false, "1 of 3: QC_FAILED"],
+    ["Exp 9", [1, 1, 0], ["", "", "growth_plausible"], true, "2 of 3 pass"],
+    ["Exp 11", [0, 1, 1], ["no_protection_trip", "", ""], true, "2 of 3 pass"]];
+  ["reactor-1", "reactor-2", "reactor-3"].forEach((r, j) => txt(r, { x: 130 + j * 140, y: 18, "text-anchor": "middle" }, svg));
+  txt("learned?", { x: 590, y: 18, "text-anchor": "middle" }, svg);
+  rows.forEach(([name, pass, why, learned, verdict], i) => {
+    const y = 30 + i * 48;
+    txt(name, { x: 10, y: y + 20, style: "fill:var(--ink);font-size:12px" }, svg);
+    pass.forEach((p, j) => {
+      const x = 80 + j * 140;
+      el("rect", { x, y, width: 100, height: 26, fill: p ? "var(--green)" : "var(--red)", "fill-opacity": p ? .18 : .25, stroke: p ? "var(--green)" : "var(--red)" }, svg);
+      txt(p ? "pass" : "fail", { x: x + 50, y: y + 17, "text-anchor": "middle", style: `fill:${p ? "var(--green)" : "var(--red)"}` }, svg);
+      if (why[j]) txt(why[j], { x: x + 50, y: y + 39, "text-anchor": "middle", style: "fill:var(--muted);font-size:9px" }, svg);
+    });
+    txt(learned ? "✓ yes" : "✗ no", { x: 590, y: y + 14, "text-anchor": "middle", style: `fill:${learned ? "var(--green)" : "var(--red)"};font-size:12px;font-weight:500` }, svg);
+    txt(verdict, { x: 590, y: y + 28, "text-anchor": "middle", style: "fill:var(--muted);font-size:9px" }, svg);
+  });
+  mark(svg, 1, 70, 43); mark(svg, 2, 290, 87); mark(svg, 3, 640, 44); mark(svg, 4, 70, 187);
+}
+
+// ── Detail 2: TPE sketch (made-up points) ──
+function drawTpe() {
+  const svg = document.getElementById("p-tpe"); svg.replaceChildren();
+  const good = [27.5, 28.6, 29.4, 30.3], bad = [21, 22.4, 24, 25.6, 32.8, 34.6], bw = 1.6;
+  const kde = (pts, x) => pts.reduce((s, p) => s + Math.exp(-.5 * ((x - p) / bw) ** 2), 0) / (pts.length * bw * Math.sqrt(2 * Math.PI));
+  const a = axes(svg, { x0: 30, y0: 22, w: 280, h: 140, xmin: 20, xmax: 36, ymin: 0, ymax: .2, xt: [20, 24, 28, 32, 36], yt: [], xl: "temperature °C", yl: "how likely" });
+  const xs = []; for (let x = 20; x <= 36.001; x += .1) xs.push(x);
+  el("path", { d: pathOf(xs.map(x => [x, kde(bad, x)]), a.sx, a.sy), fill: "none", stroke: "var(--line)", "stroke-width": 1.6 }, a.g);
+  el("path", { d: pathOf(xs.map(x => [x, kde(good, x)]), a.sx, a.sy), fill: "none", stroke: "var(--amber)", "stroke-width": 1.8 }, a.g);
+  const ratio = xs.map(x => [x, kde(good, x) / (kde(bad, x) + 1e-3)]), rmax = Math.max(...ratio.map(p => p[1]));
+  el("path", { d: pathOf(ratio.map(([x, r]) => [x, .19 * r / rmax]), a.sx, a.sy), fill: "none", stroke: "var(--green)", "stroke-dasharray": "4 3", "stroke-width": 1.4 }, a.g);
+  const peak = ratio.reduce((b, p) => p[1] > b[1] ? p : b);
+  el("line", { x1: a.sx(peak[0]), x2: a.sx(peak[0]), y1: a.T, y2: a.T + a.H, stroke: "var(--green)" }, a.g);
+  txt(`next: ${peak[0].toFixed(1)} °C`, { x: a.sx(peak[0]) + 5, y: a.T + 10, style: "fill:var(--green);font-weight:500" }, a.g);
+  good.forEach(p => el("line", { x1: a.sx(p), x2: a.sx(p), y1: a.T + a.H, y2: a.T + a.H - 10, stroke: "var(--amber)", "stroke-width": 2 }, a.g));
+  bad.forEach(p => el("line", { x1: a.sx(p), x2: a.sx(p), y1: a.T + a.H, y2: a.T + a.H - 10, stroke: "var(--line)", "stroke-width": 2 }, a.g));
+  mark(a.g, 1, a.sx(22.4), a.T + a.H - 22); mark(a.g, 2, a.sx(25.6) + 4, a.sy(kde(bad, 25.6)) - 12); mark(a.g, 3, a.sx(peak[0]) - 14, a.T + 30);
+}
+
+// ── Detail 3: hypervolume slice, benchmark run 0 optimiser arm (observations.jsonl) ──
+const RUN0 = [[0.983, 2.51], [0.394, 2.49], [1.118, 4.37], [0.981, 2.91], [1.018, 2.04], [1.106, 3.4], [1.21, 3.82], [0.907, 2.35], [1.031, 2.88], [0.789, 1.32], [0.97, 5.25], [0.858, 1.52], [0.618, 1.54], [0.621, 1.17], [0.516, 0.81], [0.655, 2.33], [0.788, 1.34], [0.9, 3.02]];
+function drawHv() {
+  const svg = document.getElementById("p-hv"); svg.replaceChildren();
+  const a = axes(svg, { x0: 34, y0: 22, w: 266, h: 150, xmin: 0, xmax: 7.2, ymin: 0, ymax: 1.4, xt: [0, 2, 4, 6, 7.2], yt: [0, .5, 1], xl: "energy kWh (less is better)", yl: "final OD" });
+  const sorted = [...RUN0].sort((p, q) => p[1] - q[1]), front = []; let best = -1;
+  sorted.forEach(p => { if (p[0] > best) { front.push(p); best = p[0]; } });
+  let d = `M${a.sx(7.2)} ${a.sy(0)} L${a.sx(front[0][1])} ${a.sy(0)}`;
+  front.forEach((p, i) => { d += ` L${a.sx(p[1])} ${a.sy(p[0])}`; const nx = front[i + 1] ? front[i + 1][1] : 7.2; d += ` L${a.sx(nx)} ${a.sy(p[0])}`; });
+  el("path", { d: d + "Z", fill: "var(--amber)", "fill-opacity": .16, stroke: "var(--amber)", "stroke-width": 1 }, a.g);
+  RUN0.forEach(p => { const f = front.includes(p); el("circle", { cx: a.sx(p[1]), cy: a.sy(p[0]), r: f ? 4 : 3, fill: f ? "var(--amber)" : "var(--line)", stroke: "var(--bg-deep)" }, a.g); });
+  el("circle", { cx: a.sx(7.2), cy: a.sy(0), r: 4, fill: "var(--red)" }, a.g);
+  txt("worst corner", { x: a.sx(7.2) - 6, y: a.sy(0) - 7, "text-anchor": "end", style: "fill:var(--red)" }, a.g);
+  mark(a.g, 1, a.sx(4.37) + 14, a.sy(1.118) + 2); mark(a.g, 2, a.sx(0.81) - 2, a.sy(0.516) - 16); mark(a.g, 3, a.sx(5.6), a.sy(0.6));
+}
+
+// ── Detail 4: median best OD so far (computed from observations.jsonl) ──
+const PROG = {
+  optimiser: [0.972, 1.059, 1.118, 1.142, 1.189, 1.211, 1.215, 1.215, 1.222, 1.222, 1.228, 1.231, 1.231, 1.233, 1.24, 1.242, 1.248, 1.252],
+  random: [0.897, 1.051, 1.11, 1.174, 1.217, 1.225, 1.225, 1.225, 1.253, 1.258, 1.258, 1.258, 1.258, 1.262, 1.263, 1.263, 1.263, 1.269],
+  grid: [0.54, 0.654, 0.654, 0.654, 0.704, 0.704, 0.811, 1.023, 1.023, 1.023, 1.108, 1.108, 1.108, 1.112, 1.112, 1.112, 1.218, 1.218],
+  batch: [0.972, 1.059, 1.115, 1.139, 1.187, 1.207, 1.215, 1.216, 1.234, 1.234, 1.236, 1.236, 1.236, 1.236, 1.243, 1.246, 1.253, 1.253] };
+function drawProg() {
+  const svg = document.getElementById("p-prog"); svg.replaceChildren();
+  const a = axes(svg, { x0: 52, y0: 24, w: 520, h: 160, xmin: 1, xmax: 18, ymin: .5, ymax: 1.3, xt: [1, 4, 8, 12, 18], yt: [.5, .7, .9, 1.1, 1.3], xl: "experiment", yl: "median best OD750 so far (30 runs)" });
+  el("rect", { x: a.sx(1), y: a.T, width: a.sx(8) - a.sx(1), height: a.H, fill: "var(--line)", "fill-opacity": .07 }, a.g);
+  txt("random start-up", { x: a.sx(4.5), y: a.T + a.H - 6, "text-anchor": "middle" }, a.g);
+  const st = { optimiser: ["var(--amber)", 2.2, "none"], random: ["var(--line)", 2, "none"], grid: ["var(--muted)", 1.6, "4 3"], batch: ["var(--green)", 1.4, "2 3"] };
+  Object.entries(PROG).forEach(([k, v], i) => {
+    const [c, w, d] = st[k];
+    el("path", { d: pathOf(v.map((y, j) => [j + 1, y]), a.sx, a.sy), fill: "none", stroke: c, "stroke-width": w, "stroke-dasharray": d }, a.g);
+    txt(`${k} ${v[17].toFixed(2)}`, { x: a.L + a.W + 8, y: a.sy(v[17]) + [0, -6, 4, 12][i] + 3, style: `fill:${c}` }, a.g);
+  });
+  mark(a.g, 1, a.sx(12), a.sy(1.17) + 18); mark(a.g, 2, a.sx(1.6), a.T + 12); mark(a.g, 3, a.sx(9), a.sy(1.023) + 14); mark(a.g, 4, a.sx(17), a.sy(1.27) - 14);
+}
+
+// ── Detail 5: forest of relative differences (summary.json, benchmark.md) ──
+function drawForest() {
+  const svg = document.getElementById("p-forest"); svg.replaceChildren();
+  const rows = [
+    ["Hypervolume vs random", 2.43, 1.82, 3.97, "24/30 · p 0.001"],
+    ["Best OD vs random", -1.46, -3.31, -0.43, "9/30 · p 0.12"],
+    ["Hypervolume vs grid", 12.73, 11.24, 13.77, "30/30 · p < 0.001"],
+    ["Best OD vs grid", 3.04, 1.48, 3.67, "26/30 · p < 0.001"],
+    ["Hypervolume, OD > 0.8 only", 1.6, null, null, "17/30 · p 0.10"],
+    ["Hypervolume, OD > 1.0 only", 1.0, null, null, "16/30 · p 0.79"],
+    ["CO₂, cheapest at OD ≥ 1.2", -20.5, null, null, "10.6 vs 8.8 g · p 0.001", true]];
+  const x0 = 200, w = 250, lo = -22, hi = 15, sx = v => x0 + (v - lo) / (hi - lo) * w, top = 22, rh = 26;
+  [-20, -10, 0, 10].forEach(v => { el("line", { x1: sx(v), x2: sx(v), y1: top - 6, y2: top + rows.length * rh, stroke: v ? "var(--grid-major)" : "var(--line)" }, svg); txt((v > 0 ? "+" : "") + v + " %", { x: sx(v), y: top + rows.length * rh + 14, "text-anchor": "middle" }, svg); });
+  txt("← favours the baseline", { x: sx(-1), y: top - 9, "text-anchor": "end" }, svg); txt("favours the optimiser →", { x: sx(1), y: top - 9 }, svg);
+  rows.forEach(([n, m, l, h, note, bad], i) => {
+    const y = top + i * rh + rh / 2, c = bad ? "var(--red)" : "var(--amber)";
+    if (i === 4) el("line", { x1: 4, x2: 656, y1: y - rh / 2, y2: y - rh / 2, stroke: "var(--faint)", "stroke-dasharray": "3 3" }, svg);
+    txt(n, { x: x0 - 8, y: y + 3, "text-anchor": "end", style: `fill:${bad ? "var(--red)" : "var(--ink)"}` }, svg);
+    if (l !== null) el("line", { x1: sx(l), x2: sx(h), y1: y, y2: y, stroke: c, "stroke-width": 2 }, svg);
+    el("circle", { cx: sx(m), cy: y, r: 4.5, fill: c }, svg);
+    txt(`${m > 0 ? "+" : ""}${m.toFixed(1)} %  ${note}`, { x: x0 + w + 10, y: y + 3, style: `fill:${bad ? "var(--red)" : "var(--muted)"}` }, svg);
+  });
+  mark(svg, 1, sx(2.43), top + 2); mark(svg, 2, sx(13.77) + 14, top + 2 * rh + rh / 2); mark(svg, 3, sx(1.6) + 16, top + 4 * rh + rh / 2); mark(svg, 4, sx(-20.5) + 16, top + 6 * rh + rh / 2);
+}
+
+// ── Detail 6: rounds ──
+function drawBatch() {
+  const svg = document.getElementById("p-batch"); svg.replaceChildren();
+  const x0 = 120, cw = 28, s = 22;
+  txt("one at a time", { x: x0 - 10, y: 36, "text-anchor": "end", style: "fill:var(--ink)" }, svg);
+  txt("batches of 3", { x: x0 - 10, y: 104, "text-anchor": "end", style: "fill:var(--ink)" }, svg);
+  for (let k = 0; k < 18; k++) el("rect", { x: x0 + k * cw, y: 22, width: s, height: s, fill: k < 8 ? "var(--line)" : "var(--amber)", "fill-opacity": k < 8 ? .15 : .55, stroke: "var(--line)" }, svg);
+  for (let r = 0; r < 6; r++) for (let q = 0; q < 3; q++) { const k = r * 3 + q; el("rect", { x: x0 + r * cw, y: 70 + q * (s + 3), width: s, height: s, fill: k < 9 ? "var(--line)" : "var(--green)", "fill-opacity": k < 9 ? .15 : .55, stroke: "var(--line)" }, svg); }
+  el("line", { x1: x0 + 6 * cw - 3, x2: x0 + 6 * cw - 3, y1: 14, y2: 150, stroke: "var(--green)", "stroke-dasharray": "3 3" }, svg);
+  txt("batch done: 6 rounds · 9 days", { x: x0 + 6 * cw + 4, y: 120, style: "fill:var(--green)" }, svg);
+  txt("18 rounds · 27 days", { x: x0 + 18 * cw - 6, y: 60, "text-anchor": "end", style: "fill:var(--amber)" }, svg);
+  [0, 6, 12, 18].forEach(r => txt(r, { x: x0 + r * cw - 3, y: 162, "text-anchor": "middle" }, svg));
+  txt("rounds of 36 h", { x: x0 + 18 * cw, y: 162, "text-anchor": "end" }, svg);
+  mark(svg, 1, x0 - 6, 54); mark(svg, 2, x0 + 3 * cw + 6, 150); mark(svg, 3, x0 + 6 * cw + 12, 82);
+}
+
+// ── Detail 7: audit (docs/case-study.md §6) ──
+function drawAudit() {
+  const svg = document.getElementById("p-audit"); svg.replaceChildren();
+  const rows = [
+    ["03", "Another client could replace a running hold", "Holds have an owner"],
+    ["03", "Reused command ID with a different reactor: 'duplicate, accepted'", "Requests fingerprinted; mismatch refused"],
+    ["02", "Trips reset themselves; a stuck valve cycled through 6 trips", "Trips latch; operator release"],
+    ["02", "One probe reading 4 °C low: vessel reached 40 °C, no trip", "Independent hardware cutout"],
+    ["03", "96 h maximum hold not enforced; unbounded clock request", "Watchdog at 96 h; bounded clock"],
+    ["04", "After lost state, reused sequence numbers dropped as duplicates", "Numbering continues; conflicts quarantined"],
+    ["04", "Uploader moved its cursor before reading the reply", "Acknowledges only a well-formed reply"],
+    ["04", "Local and Azure kept different copies of a duplicate", "Both keep the first"],
+    ["01·05", "Validation and benchmark claims overstated", "Corrected in validation.md, benchmark.md"]];
+  rows.forEach(([s, f, x], i) => {
+    const y = 12 + i * 31;
+    el("rect", { x: 4, y, width: 46, height: 22, fill: "none", stroke: "var(--line)" }, svg);
+    txt(s, { x: 27, y: y + 15, "text-anchor": "middle", style: "fill:var(--ink)" }, svg);
+    el("rect", { x: 58, y, width: 360, height: 22, fill: "rgba(255,122,102,.10)", stroke: "var(--red)" }, svg);
+    txt(f, { x: 64, y: y + 15, style: "fill:var(--ink);font-size:9.5px" }, svg);
+    el("path", { d: `M420 ${y + 11} H436`, stroke: "var(--amber)", "stroke-width": 1.4 }, svg);
+    el("rect", { x: 438, y, width: 218, height: 22, fill: "rgba(139,224,164,.10)", stroke: "var(--green)" }, svg);
+    txt(x, { x: 444, y: y + 15, style: "fill:var(--green);font-size:9.5px" }, svg);
+  });
+  mark(svg, 1, 410, 4); mark(svg, 2, 27, 4);
+}
+
+document.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") === "true" ? "false" : "true")));
+drawFig(); drawBound(); drawQc(); drawTpe(); drawHv(); drawProg(); drawForest(); drawBatch(); drawAudit();
+</script>

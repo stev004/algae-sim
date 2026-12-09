@@ -83,7 +83,7 @@ The likely causes were listed in advance: no light shading; no carbon limit unde
 ## What's still wrong
 
 1. **The temperature curve doesn't fit this strain.** CCAP 211/11B prefers cooler conditions than the pooled literature values (optimum 28.9 °C). Serra-Maia et al. 2016, with the same strain, saw growth peak near 23 °C and stop by 30 °C. Strain differences are real, and a pooled curve hides them.
-2. **There's no nitrogen limit.** At N:P 9 the nitrate was about 97 % used up (the paper's Table 2). The model's only stand-in is its logistic limit.
+2. **There's no nitrogen limit in the default model.** At N:P 9 the nitrate was about 97 % used up (the paper's Table 2), and the default's only stand-in is its logistic limit. An optional Droop N/P model now exists; its own pre-registered check fails the nitrogen response ([validation-nutrients.md](validation-nutrients.md)).
 3. **The light path of the test vessel is unknown,** so this experiment can't pin the shading strength down.
 4. **The light curve mixes two parameter sets.** I_k = 23.5 µmol/m²/s is μmax ÷ α from a Schwaderer fit with μmax 0.94 /day, but the model's μmax is 1.92 /day, so its initial light slope is about twice that fit's. A consistent I_k (1.92 ÷ 0.040 = 48) gives 8 of 12 at 5 cm and 1 of 12 at 8 cm. The conclusions above don't change. It isn't fixed yet, because changing it moves every benchmark number and needs a full rerun.
 

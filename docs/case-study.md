@@ -111,7 +111,7 @@ Experiment 6's heater faults lowered reactors 1 and 2 only slightly, but QC stil
 ## 5. What I'd do next
 
 - **A real reactor.** A jar of *Chlorella*, a heater, an LED panel and cheap sensors on a Raspberry Pi, behind the same device contract, so AutoLab wouldn't change at all. That's the one step that would turn "simulated" into "real".
-- **A strain-specific temperature curve** and a nitrogen limit, each checked against a dataset it wasn't fitted to.
+- **A strain-specific temperature curve** and a better nitrogen limit, each checked against a dataset it wasn't fitted to. (A first Droop N/P model exists, off by default; its pre-registered check failed the nitrogen response: [validation-nutrients.md](validation-nutrients.md).)
 
 ## 6. What an external audit found, and what changed
 

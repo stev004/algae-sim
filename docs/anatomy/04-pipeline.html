@@ -1,0 +1,809 @@
+<title>Instrument Data Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+/* Layout: a single blueprint sheet. Title block, then one drawing (Fig 1), then one "detail" panel per idea:
+   takeaway → live diagram → equation → chose / rejected / breaks strip. Words are captions, never paragraphs.
+   Deliberately single-theme: a blueprint is blue in any room. */
+:root {
+  --bg: #0f3c6b;          /* cyanotype blue */
+  --bg-deep: #0b3159;
+  --grid: rgba(190, 220, 255, .07);
+  --grid-major: rgba(190, 220, 255, .13);
+  --line: #d6e8ff;        /* white linework */
+  --ink: #f2f8ff;
+  --muted: #8fb4dc;
+  --faint: rgba(214, 232, 255, .28);
+  --amber: #ffd27a;       /* light */
+  --red: #ff7a66;         /* redline */
+  --green: #8be0a4;       /* culture */
+  --f-title: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+  color: var(--ink); font: 400 15px/1.55 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px;
+}
+main { max-width: 820px; margin: 0 auto; display: grid; gap: 28px }
+h1, h2 { font-family: var(--f-title); text-transform: uppercase; letter-spacing: .04em; margin: 0; line-height: 1.05; text-wrap: balance }
+p { margin: 0 }
+code, .m { font-family: var(--f-mono); font-size: .86em }
+a { color: var(--amber) }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px }
+.lbl { font: 500 11px/1.3 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+
+/* sheet frame: double rule like a drawing border */
+.sheet { border: 1.5px solid var(--line); outline: 1px solid var(--faint); outline-offset: 4px; background: rgba(11, 49, 89, .55) }
+
+/* title block */
+.tb { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+.tb-title { padding: 18px 20px; display: grid; gap: 8px; border-right: 1.5px solid var(--line) }
+.tb-title h1 { font-size: clamp(38px, 8vw, 64px); font-weight: 700 }
+.tb-title p { color: var(--muted); max-width: 46ch }
+.tb-cells { display: grid; grid-template-columns: repeat(2, auto); align-content: stretch }
+.tb-cells div { padding: 8px 14px; border-bottom: 1px solid var(--faint); border-left: 1px solid var(--faint); display: grid; gap: 2px }
+.tb-cells b { font: 500 14px var(--f-mono); color: var(--ink) }
+.index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1.5px solid var(--line) }
+.index div { padding: 8px 10px; font: 600 15px/1.1 var(--f-title); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-left: 1px solid var(--faint) }
+.index div:first-child { border-left: 0 }
+.index span { display: block; font: 500 10px var(--f-mono); letter-spacing: .1em }
+.index .on { background: var(--line); color: var(--bg-deep) }
+
+/* panels */
+.panel { padding: 14px 16px 16px; display: grid; gap: 12px }
+.ph { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--faint); padding-bottom: 8px }
+.ph h2 { font-size: 26px; font-weight: 600 }
+.take { font-size: 18px; line-height: 1.4; max-width: 60ch }
+.take em { font-style: normal; color: var(--amber) }
+svg { display: block; width: 100%; height: auto; overflow: visible }
+svg text { font-family: var(--f-mono); fill: var(--muted); font-size: 10px }
+.split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: center }
+.note { font-size: 13.5px; color: var(--muted); display: grid; gap: 8px }
+.note b { color: var(--ink); font-weight: 500 }
+.eq { font: 400 14px var(--f-mono); border: 1px dashed var(--faint); padding: 8px 10px; overflow-x: auto; white-space: nowrap; color: var(--ink) }
+
+/* chose / rejected / breaks */
+.cr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--faint) }
+.cr div { padding: 9px 11px; font-size: 13.5px; line-height: 1.4; display: grid; gap: 4px; align-content: start; border-left: 1px solid var(--faint) }
+.cr div:first-child { border-left: 0 }
+.cr .ok .lbl { color: var(--green) }
+.cr .no .lbl { color: var(--muted) }
+.cr .no p { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint) }
+.cr .no p + p { text-decoration: none }
+.cr .bk .lbl { color: var(--red) }
+.where { font: 400 12px var(--f-mono); color: var(--muted) }
+.where b { color: var(--line); font-weight: 500 }
+
+/* controls */
+.ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px }
+.ctl label { display: grid; gap: 1px; font: 500 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+.ctl output { color: var(--amber); text-transform: none; letter-spacing: 0 }
+input[type=range] { width: 100%; accent-color: var(--amber) }
+
+/* gauges under fig 1 */
+.gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 0; border: 1px solid var(--faint) }
+.gauge { padding: 8px 10px; border-left: 1px solid var(--faint); display: grid; gap: 4px }
+.gauge:first-child { border-left: 0 }
+.gauge .bar { height: 6px; background: var(--faint); position: relative }
+.gauge .bar i { position: absolute; inset: 0 auto 0 0; background: var(--line) }
+.gauge b { font: 500 16px var(--f-mono) }
+.gauge.total b { font-size: 24px; color: var(--amber) }
+.gauge .x { font: 500 11px var(--f-mono); color: var(--muted) }
+
+/* timeline */
+.tlw { overflow-x: auto }
+.tl { display: grid; grid-template-columns: repeat(6, minmax(110px, 1fr)); min-width: 660px }
+.tl div { position: relative; padding: 30px 8px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--muted) }
+.tl div::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; border-top: 1.5px solid var(--line) }
+.tl div::after { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--bg); border: 1.5px solid var(--line) }
+.tl div.bad::after { border-color: var(--red); background: var(--red) }
+.tl div.bad { color: var(--red) }
+.tl time { display: block; font: 600 15px var(--f-title); text-transform: uppercase; color: var(--ink); letter-spacing: .04em }
+
+/* redlines */
+.red { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.red div { border: 1.5px solid var(--red); border-radius: 14px 4px 14px 4px; padding: 10px 12px 10px 40px; position: relative; font-size: 13.5px; line-height: 1.4; color: var(--ink) }
+.red div::before { content: attr(data-n); position: absolute; left: 10px; top: 9px; width: 20px; height: 18px; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--red); color: var(--bg-deep); font: 700 10px/22px var(--f-mono); text-align: center }
+.red b { color: var(--red); font-weight: 500; display: block }
+
+/* flashcards */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.card { border: 1px solid var(--line); min-height: 132px; padding: 12px; cursor: pointer; display: grid; align-content: space-between; gap: 8px; background: rgba(11, 49, 89, .6); text-align: left; color: var(--ink); font: 500 14px/1.35 var(--f-body) }
+.card .lbl { color: var(--amber) }
+.card .a { display: none; font-weight: 400; color: var(--muted); font-size: 13px }
+.card[aria-pressed="true"] { background: var(--line); color: var(--bg-deep) }
+.card[aria-pressed="true"] .q { display: none }
+.card[aria-pressed="true"] .a { display: block; color: var(--bg-deep) }
+.card[aria-pressed="true"] .lbl { color: var(--bg) }
+
+@media (max-width: 640px) {
+  .tb { grid-template-columns: minmax(0, 1fr) }
+  .tb-title { border-right: 0; border-bottom: 1.5px solid var(--line) }
+  .split, .cr, .red, .cards { grid-template-columns: minmax(0, 1fr) }
+  .cr div { border-left: 0; border-top: 1px solid var(--faint) }
+  .cr div:first-child { border-top: 0 }
+  .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .gauge { border-top: 1px solid var(--faint) }
+  .gauge.total { grid-column: 1 / -1 }
+  .index div { font-size: 12px; padding: 6px }
+}
+@keyframes rise { from { transform: translateY(0); opacity: .9 } to { transform: translateY(-160px); opacity: 0 } }
+.bub { animation: rise 3.4s linear infinite }
+@media (prefers-reduced-motion: reduce) { .bub { animation: none; opacity: 0 } }
+
+/* explanation scaffolding: why it exists / how to read / why this shape */
+.why { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; border-left: 3px solid var(--amber); padding: 7px 10px; background: rgba(255, 210, 122, .06); font-size: 14px; line-height: 1.45 }
+.why .lbl { color: var(--amber); padding-top: 2px }
+.read { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 13.5px; line-height: 1.45 }
+.read li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start }
+.read b { font-weight: 500; color: var(--amber) }
+.n { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--amber); color: var(--amber); font: 500 10.5px/17px var(--f-mono); text-align: center; display: inline-block; flex: none }
+.shape { border: 1px dashed var(--line); padding: 10px 12px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5 }
+.shape .lbl { color: var(--line) }
+.shape b { color: var(--amber); font-weight: 500 }
+.figread { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; border-top: 1px solid var(--faint); padding-top: 10px }
+@media (max-width: 640px) { .why { grid-template-columns: minmax(0, 1fr); gap: 2px } .figread { grid-template-columns: minmax(0, 1fr) } }
+
+/* ground-up ladder: each rung is one question answered, building to the chart */
+.ladder { display: grid; gap: 8px; border: 1px solid var(--faint); padding: 12px 14px; background: rgba(11, 49, 89, .45) }
+.ladder > .lbl { color: var(--amber) }
+.ladder ol { list-style: none; margin: 0; padding: 0; counter-reset: r; display: grid; gap: 0 }
+.ladder li { counter-increment: r; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; position: relative; padding-bottom: 12px }
+.ladder li::before { content: counter(r); grid-row: 1 / span 2; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); color: var(--ink); font: 500 11px/21px var(--f-mono); text-align: center; background: var(--bg-deep); position: relative; z-index: 1 }
+.ladder li::after { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--faint) }
+.ladder li:last-child { padding-bottom: 0 }
+.ladder li:last-child::after { display: none }
+.ladder li:last-child::before { border-color: var(--amber); color: var(--amber) }
+.ladder b { font-weight: 500; font-size: 15px; color: var(--ink); line-height: 1.35 }
+.ladder span { font-size: 14px; color: var(--muted); line-height: 1.5 }
+.ladder span em { font-style: normal; color: var(--amber) }
+
+/* fault toggles */
+.faults { display: flex; flex-wrap: wrap; gap: 8px }
+.fault { font: 500 12px var(--f-mono); color: var(--ink); background: transparent; border: 1.5px dashed var(--red); padding: 7px 10px; cursor: pointer; border-radius: 3px }
+.fault[aria-pressed="true"] { background: var(--red); color: var(--bg-deep); border-style: solid }
+#loop-status { color: var(--amber) }
+
+.tl.tl7 { grid-template-columns: repeat(7, minmax(104px, 1fr)); min-width: 740px }
+table.flags td:first-child { white-space: nowrap }
+table.flags td:nth-child(3) { font-family: var(--f-mono); font-size: 12px; color: var(--amber) }
+#sim-status { color: var(--amber) }
+
+.index a { color: inherit; text-decoration: none; display: block }
+.index a:hover { color: var(--ink) }
+.index a:focus-visible { outline-offset: -2px }
+</style>
+
+<main>
+<!-- ═════════ TITLE BLOCK ═════════ -->
+<header class="sheet">
+  <div class="tb">
+    <div class="tb-title">
+      <span class="lbl">Anatomy of algae-sim</span>
+      <h1>Pipeline &amp; Azure</h1>
+      <p>How every reading leaves the device, crosses an unreliable network, and lands once, checked, in a database you can trust.</p>
+    </div>
+    <div class="tb-cells">
+      <div><span class="lbl">Sheet</span><b>4 / 5</b></div>
+      <div><span class="lbl">Rev</span><b>17c8e72</b></div>
+      <div><span class="lbl">Built</span><b>10–16 Nov 26</b></div>
+      <div><span class="lbl">Status</span><b>Runs on Azure</b></div>
+      <div><span class="lbl">Cost</span><b>£0</b></div>
+      <div><span class="lbl">Scale</span><b>NTS</b></div>
+    </div>
+  </div>
+  <nav class="index" aria-label="Chapters">
+    <div><a href="https://claude.ai/artifact/9pbt6E21vkJQDsUXuX4cVF"><span>01</span>Physics</a></div>
+    <div><a href="https://claude.ai/artifact/KQJJLouuqvVG4BP67jPavV"><span>02</span>Reactor &amp; control</a></div>
+    <div><a href="https://claude.ai/artifact/S1JhU6K7V7frN8h9gqdirr"><span>03</span>The device</a></div>
+    <div class="on" aria-current="page"><span>04</span>Pipeline &amp; Azure</div>
+    <div><a href="https://claude.ai/artifact/RSzN7FNnqePTg6yiidask5"><span>05</span>AutoLab &amp; audit</a></div>
+  </nav>
+</header>
+
+<!-- ═════════ START HERE ═════════ -->
+<section class="sheet panel" id="start">
+  <div class="ph"><h2>Start here · why a pipeline?</h2><span class="lbl">read once</span></div>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>The device makes data all day.</b><span>A temperature and pH sample every 10 device-minutes per reactor, plus every OD reading. A 15-experiment demo makes about 10,000 messages.</span></li>
+    <li><b>Data on one machine is fragile and hard to analyse.</b><span>Labs want it somewhere central, checked and queryable: a database, or the cloud.</span></li>
+    <li><b>Getting it there is the hard part.</b><span>Networks drop. Servers restart. Replies get lost. Files get rotated. Each one can lose a reading or count it twice.</span></li>
+    <li><b>Losing data is the worst outcome; counting it twice is fixable.</b><span>So the design is: never lose, and make repeats harmless.</span></li>
+    <li><b>Five stages, each with one job.</b><span><em>Capture → move → parse → store → analyse.</em> Each makes one promise the next can rely on.</span></li>
+    <li><b>It runs beside the lab, not inside it.</b><span>The device and AutoLab keep working with the whole pipeline down. Readings just wait.</span></li>
+  </ol></div>
+</section>
+
+<!-- ═════════ FIG 4 ═════════ -->
+<section class="sheet panel" aria-label="Fig 4, the pipeline under stress">
+  <div class="ph"><h2>Fig 4 · The pipeline, under stress</h2><span class="lbl">40 ticks · switch on trouble</span></div>
+  <svg id="p-flow" viewBox="0 0 660 140" role="img" aria-label="Device, capture log, uploader, ingest and store with live counters"></svg>
+  <svg id="p-sim" viewBox="0 0 660 300" role="img" aria-label="Buffered, stored, duplicate and quarantined messages over 40 ticks"></svg>
+  <div class="faults" role="group" aria-label="Trouble to inject">
+    <button class="fault" data-f="outage" aria-pressed="true">Ingest unreachable, ticks 6–15</button>
+    <button class="fault" data-f="lost" aria-pressed="true">Reply lost at tick 22</button>
+    <button class="fault" data-f="restart" aria-pressed="false">Device restarts at tick 27</button>
+    <button class="fault" data-f="oldfw" aria-pressed="false">…old firmware: restarts numbering at 0</button>
+    <button class="fault" data-f="rotate" aria-pressed="false">Log replaced at tick 33</button>
+  </div>
+  <ol class="read figread">
+    <li><span class="n">A</span><span><b>Amber area:</b> lines waiting in the log. It grows in an outage and drains after. Nothing is lost.</span></li>
+    <li><span class="n">B</span><span><b>White line:</b> messages stored once. It must end equal to what the device made.</span></li>
+    <li><span class="n">C</span><span><b>Dashed:</b> duplicates, counted and thrown away. <b>Red:</b> quarantined conflicts.</span></li>
+    <li><span class="n">D</span><span>Strip: each uploader attempt. <b>White</b> acknowledged, <b>red</b> failed, gap = backing off.</span></li>
+  </ol>
+  <p class="where" id="sim-status" aria-live="polite"></p>
+  <p class="where">Toy scale: 4 messages a tick, 10-line batches (the real uploader sends up to 500). Same rules as the code.</p>
+</section>
+
+<!-- ═════════ DETAIL 0 ═════════ -->
+<section class="sheet panel" id="d0">
+  <div class="ph"><h2>Detail 0 · The log is the buffer</h2><span class="lbl">capture</span></div>
+  <p class="take">Every message is <em>appended to a file and forced to disk</em> before anything else happens.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Memory vanishes when a program crashes.</b><span>A reading held only in memory is a reading you can lose.</span></li>
+    <li><b>So write it to a file first.</b><span>One message per line, as JSON (NDJSON). New lines only ever go on the end: append-only.</span></li>
+    <li><b>"Written" isn't "on disk".</b><span>The operating system caches writes. <code>fsync</code> forces them onto the disk, so a power cut can't take them.</span></li>
+    <li><b>Log first, state second.</b><span>The log is fsynced before the device saves its own state. A crash can repeat messages, never lose them.</span></li>
+    <li><b>A crash mid-write leaves half a line.</b><span>On restart the device ends that torn line cleanly. The parser later quarantines it, an honest record of the crash.</span></li>
+    <li><b>Now the file is the buffer.</b><span>If the pipeline is down for a day, the readings simply wait in the log.</span></li>
+  </ol></div>
+  <svg id="p-log" viewBox="0 0 660 170" role="img" aria-label="A capture log as a tape of lines with the uploader cursor"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span><b>Grey:</b> lines already acknowledged by the ingest.</span></li>
+    <li><span class="n">2</span><span><b>Cursor:</b> a byte offset, saved in its own small file.</span></li>
+    <li><span class="n">3</span><span><b>Amber:</b> complete lines waiting to be sent.</span></li>
+    <li><span class="n">4</span><span><b>Dashed:</b> a line still being written. Not sent until its newline arrives.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Append-only NDJSON file, fsynced, written before state</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Send straight from memory</p><p><span>an outage or crash loses readings</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>state is saved before the log: a crash could skip messages</p></div>
+  </div>
+  <p class="where"><b>device/service.py</b> flush_capture (fsync) · _repair_capture_log (torn line)</p>
+</section>
+
+<!-- ═════════ DETAIL 1 ═════════ -->
+<section class="sheet panel" id="d1">
+  <div class="ph"><h2>Detail 1 · Moving it: at-least-once</h2><span class="lbl">uploader</span></div>
+  <p class="take">The cursor moves <em>only after a valid reply</em>. If in doubt, send again.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>A separate program does the sending.</b><span>Like an edge agent on a lab PC. If it hangs or the network dies, the device and its control loop never notice.</span></li>
+    <li><b>It remembers how far it got: a cursor.</b><span>A byte offset into the log, saved atomically to its own file.</span></li>
+    <li><b>When can it move the cursor?</b><span>Only when the ingest replies 200 with an answer that adds up: the right shape, and the same number of lines it sent.</span></li>
+    <li><b>What if the reply is lost?</b><span>The uploader can't tell "stored, reply lost" from "never arrived". It sends the batch again.</span></li>
+    <li><b>That's at-least-once delivery.</b><span>Nothing is lost; some messages arrive twice. True exactly-once over a network can't be guaranteed, so make repeats harmless instead (Detail 4).</span></li>
+    <li><b>While the ingest is down, back off.</b><span>Wait, then double the wait each failure, up to a cap. No hammering a server that's struggling.</span></li>
+  </ol></div>
+  <div class="split">
+    <svg id="p-seq" viewBox="0 0 320 210" role="img" aria-label="Three exchanges between uploader and ingest"></svg>
+    <div class="note">
+      <span class="lbl">How to read it</span>
+      <ol class="read">
+        <li><span class="n">1</span><span><b>Normal:</b> batch sent, stored, 200 back. Cursor moves.</span></li>
+        <li><span class="n">2</span><span><b>Reply lost:</b> stored, but no answer. Cursor stays, batch is resent, the repeat is counted as duplicates.</span></li>
+        <li><span class="n">3</span><span><b>Unreachable:</b> nothing stored. Cursor stays, wait, retry.</span></li>
+      </ol>
+      <svg id="p-backoff" viewBox="0 0 300 120" role="img" aria-label="Backoff waits doubling to a cap of 8 seconds"></svg>
+    </div>
+  </div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Cursor saved only after a 200 whose line count matches</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Trust any 200</p><p><span>a garbled reply would skip data (fixed after the audit)</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>the cursor moves before the ack: a crash loses the batch</p></div>
+  </div>
+  <p class="where"><b>pipeline/uploader.py</b> upload_once · _save_cursor · run (backoff, poll 0.5 s doubling to 8 s)</p>
+</section>
+
+<!-- ═════════ DETAIL 2 ═════════ -->
+<section class="sheet panel" id="d2">
+  <div class="ph"><h2>Detail 2 · Which file is this?</h2><span class="lbl">rotated and replaced logs</span></div>
+  <p class="take">An offset only means something <em>in the file it was taken from</em>.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>The cursor says "byte 4,812".</b><span>Byte 4,812 of which file?</span></li>
+    <li><b>Logs get replaced.</b><span>Rotated, deleted and recreated, or swapped by a restarted device. Same name, different contents.</span></li>
+    <li><b>Trusting the old offset skips data.</b><span>If the new file has grown past 4,812 bytes, everything before that point is never sent.</span></li>
+    <li><b>So the cursor also stores the file's identity.</b><span>Its inode (the disk's ID for the file) plus a hash of its first line.</span></li>
+    <li><b>Why not the inode alone?</b><span>Linux often hands a new file the inode number just freed by a deleted one. CI on Linux caught exactly that.</span></li>
+    <li><b>Different identity, or shorter than the cursor: start from 0.</b><span>Anything already stored comes back as counted duplicates. Safe, if a little wasteful.</span></li>
+  </ol></div>
+  <svg id="p-fileid" viewBox="0 0 660 170" role="img" aria-label="Old and new log files with the same inode but different first lines"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>The old log, fully sent. The cursor points at its end.</span></li>
+    <li><span class="n">2</span><span>A new log with the <b>same inode</b> (reused by Linux) and more bytes.</span></li>
+    <li><span class="n">3</span><span>Its <b>first line differs</b>: every message carries a device ID, sequence and timestamp.</span></li>
+    <li><span class="n">4</span><span>Identity mismatch, so the cursor resets to 0 and nothing is skipped.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>File ID = device : inode : sha256 of first line</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Offset only; inode only</p><p><span>skips data; inode numbers get reused</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>two different logs start with the same line (can't happen: sequence and time differ)</p></div>
+  </div>
+  <p class="where"><b>pipeline/uploader.py</b> cursor · _file_id · tests: a replaced log is sent from its start</p>
+</section>
+
+<!-- ═════════ DETAIL 3 ═════════ -->
+<section class="sheet panel" id="d3">
+  <div class="ph"><h2>Detail 3 · The gatekeeper</h2><span class="lbl">parse and validate</span></div>
+  <p class="take">Every line becomes <em>one clean row, or a named rejection</em>. Nothing is silently dropped.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Bad data gets in.</b><span>Torn writes, an old firmware's format, a corrupted number.</span></li>
+    <li><b>One bad row can poison an analysis.</b><span>A 412 °C reading would wreck an average.</span></li>
+    <li><b>So check every line before it reaches the tables.</b><span>Right schema version, an identity, a timezone on the timestamp, the right types, plausible values.</span></li>
+    <li><b>Reject with a reason, and keep it.</b><span>Each rejection gets a short code and is stored with its raw text, so you can count and inspect them.</span></li>
+    <li><b>Plausible, not ideal.</b><span>The ranges are wide (−20 to 100 °C, pH 0–14). They catch corrupted data; judging the culture is analysis's job.</span></li>
+    <li><b>Strip the cheat field.</b><span><code>simulator_truth</code> is dropped here. A real device could never report it, so it must not leak into results.</span></li>
+  </ol></div>
+  <svg id="p-gate" viewBox="0 0 660 190" role="img" aria-label="Lines entering the parser and leaving as clean rows or rejections with reasons"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>10,035 lines from the demo run go in.</span></li>
+    <li><span class="n">2</span><span>10,032 become clean rows.</span></li>
+    <li><span class="n">3</span><span>3 are quarantined, each with its reason: old schema, a torn write, an impossible 412 °C.</span></li>
+    <li><span class="n">4</span><span>All reason codes the parser can give. Pure functions, no I/O, easy to test.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Pure parser; reject with a stable reason code and keep the raw line</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Drop bad lines quietly</p><p><span>you'd never know data was missing</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>ranges are tight enough to reject real process deviations</p></div>
+  </div>
+  <p class="where"><b>pipeline/parse.py</b> parse_line · SUPPORTED_SCHEMA_VERSIONS = ("3",) · Rejected(reason)</p>
+</section>
+
+<!-- ═════════ DETAIL 4 ═════════ -->
+<section class="sheet panel" id="d4">
+  <div class="ph"><h2>Detail 4 · Making repeats harmless</h2><span class="lbl">dedupe and conflicts</span></div>
+  <p class="take">A message's identity is <em>(device ID, sequence)</em>. Same identity, same content: a duplicate. Different content: a conflict.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>At-least-once means repeats will arrive.</b><span>Resends after a lost reply, or a full replay of the log.</span></li>
+    <li><b>Give every message an identity.</b><span>The device numbers each reactor's messages 0, 1, 2… The pair (device ID, sequence) names one message.</span></li>
+    <li><b>Seen it before? Count it, don't store it.</b><span>A full replay of the demo stored 0 new rows and counted every message as a duplicate.</span></li>
+    <li><b>But "same number" might not mean "same message".</b><span>A device that lost its state could restart numbering at 0 and reuse numbers for <em>new</em> readings.</span></li>
+    <li><b>So compare a fingerprint too.</b><span>Same key and same content hash: duplicate. Same key, different content: quarantined as <code>sequence_conflict</code>, not dropped.</span></li>
+    <li><b>And stop the device reusing numbers.</b><span>On start-up it scans its log and carries on after the highest sequence there.</span></li>
+  </ol></div>
+  <svg id="p-tree" viewBox="0 0 660 190" role="img" aria-label="Decision tree: new key, duplicate or sequence conflict"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>Try to insert the key. New? Store the row.</span></li>
+    <li><span class="n">2</span><span>Key exists: compare content hashes.</span></li>
+    <li><span class="n">3</span><span>Equal: a true repeat. Count it.</span></li>
+    <li><span class="n">4</span><span>Different: the number was reused. Quarantine it with the raw line.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Primary key (device_id, sequence) + content hash; device continues numbering after its log</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Key alone (the original)</p><p><span>new data with a reused number vanished as a "duplicate"</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>a device lost both state and log: numbers restart and conflict</p></div>
+  </div>
+  <p class="where"><b>pipeline/store.py</b> record_batch · _content_hash · <b>device/service.py</b> _continue_sequences · commit <b>06bc8e3</b></p>
+</section>
+
+<!-- ═════════ DETAIL 5 ═════════ -->
+<section class="sheet panel" id="d5">
+  <div class="ph"><h2>Detail 5 · On disk before "OK"</h2><span class="lbl">durable store</span></div>
+  <p class="take">The ingest says 200 only when the batch <em>would survive a power cut</em>.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>A 200 reply is a promise.</b><span>The uploader deletes nothing, but it moves its cursor and never sends those lines again.</span></li>
+    <li><b>So keep the batch exactly as received, first.</b><span>Raw file, fsynced. If a parse rule turns out wrong, the clean tables can be rebuilt from it.</span></li>
+    <li><b>Then store the whole batch in one transaction.</b><span>All of it lands, or none of it. No half-stored batch.</span></li>
+    <li><b>Tell SQLite to really wait for the disk.</b><span><code>synchronous = FULL</code>: a committed batch survives power loss, which the 200 promises.</span></li>
+    <li><b>Disk or database trouble? Answer 503.</b><span>Nothing is confirmed, so the uploader retries. Rejected lines still get a 200: resending them would never help.</span></li>
+  </ol></div>
+  <svg id="p-durable" viewBox="0 0 660 160" role="img" aria-label="Order of operations in one ingest and what a crash at each point means"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>The steps, left to right, for one batch.</span></li>
+    <li><span class="n">2</span><span>Under each: what happens if the power fails right there.</span></li>
+    <li><span class="n">3</span><span>Every outcome is "resend" or "already safe". None is "lost".</span></li>
+    <li><span class="n">4</span><span>Raw goes first, so even a parse bug can be replayed later.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Raw fsync, then one SQLite transaction with synchronous = FULL, then 200</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>SQLite defaults</p><p><span>a recent commit could vanish in a power cut</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>it replies before committing</p></div>
+  </div>
+  <p class="where"><b>pipeline/store.py</b> RawStore.put · Database (pragma synchronous = FULL) · <b>pipeline/ingest.py</b> 503 store_failed</p>
+</section>
+
+<!-- ═════════ DETAIL 6 ═════════ -->
+<section class="sheet panel" id="d6">
+  <div class="ph"><h2>Detail 6 · Analysis, from stored data only</h2><span class="lbl">report</span></div>
+  <p class="take">The pipeline's own report flagged <em>exactly the experiments AutoLab's QC failed</em>, independently.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Data is only useful once it answers questions.</b><span>Did each hold stay on temperature? Did the culture grow? Were readings missing?</span></li>
+    <li><b>Summarise per hold.</b><span>Temperature deviation after warm-up, dropouts, trips, energy, OD start → end, growth rate, the largest OD drop, capture gaps.</span></li>
+    <li><b>And watch the pipeline itself.</b><span>Batches, duplicates and rejections by reason.</span></li>
+    <li><b>Use stored data only.</b><span>No peeking at the device or the simulator's truth.</span></li>
+    <li><b>Then compare with AutoLab.</b><span>Two separate systems, looking at the same events, should agree. They did.</span></li>
+  </ol></div>
+  <div class="tw"><table class="flags">
+    <tr><th>Hold · reactor</th><th>What happened</th><th>Pipeline flag</th><th>AutoLab QC</th></tr>
+    <tr><td>1 · reactor-2</td><td>Heater fault</td><td>temperature_off_setpoint</td><td>failed</td></tr>
+    <tr><td>4 · reactors 1, 2</td><td>Heater faults</td><td>temperature_off_setpoint</td><td>failed</td></tr>
+    <tr><td>9 · reactor-3</td><td>Culture crash</td><td>od_drop</td><td>failed</td></tr>
+    <tr><td>11 · reactor-1</td><td>CO₂ valve stuck open</td><td>protection_trip, ph_off_setpoint</td><td>failed</td></tr>
+  </table></div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Per-hold summaries plus pipeline health, from the clean tables</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Reusing AutoLab's QC result</p><p><span>no independent check</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>analysis read <code>simulator_truth</code>: it would see what no real lab can</p></div>
+  </div>
+  <p class="where"><b>pipeline/analyse.py</b> hold_summaries · pipeline_health · growth = ln(OD<sub>last</sub>/OD<sub>first</sub>) / hours</p>
+</section>
+
+<!-- ═════════ DETAIL 7 ═════════ -->
+<section class="sheet panel" id="d7">
+  <div class="ph"><h2>Detail 7 · The same rules, on Azure</h2><span class="lbl">cloud version</span></div>
+  <p class="take">Raw batches to <em>Blob Storage</em>, clean rows to <em>Data Explorer</em>, for <em>£0</em>.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Lab-automation jobs expect cloud skills.</b><span>So the local pipeline was rebuilt on Azure, keeping every rule.</span></li>
+    <li><b>Blob Storage for raw batches.</b><span>Each batch is named by its content hash, so a resend overwrites the same blob instead of adding a copy.</span></li>
+    <li><b>Data Explorer for clean rows.</b><span>A database built for time-series queries. Its free cluster needs no card.</span></li>
+    <li><b>It accepts duplicates, so dedupe moves into a view.</b><span>A materialised view keeps the <em>first</em> copy of each (device ID, sequence): <code>arg_min(ingested_at, *)</code>, the same rule as SQLite.</span></li>
+    <li><b>Plans met reality.</b><span>The free trial refused the planned Azure Function, and streaming ingestion returned 403. So the laptop uploader does the Function's job, using queued ingestion.</span></li>
+    <li><b>Cost ceiling £0, by decision.</b><span>A free account with its hard spending limit, plus the free cluster. Steven set it up himself in the portal.</span></li>
+  </ol></div>
+  <svg id="p-azure" viewBox="0 0 660 200" role="img" aria-label="Laptop uploader writing raw batches to Blob and clean rows to Data Explorer"></svg>
+  <ol class="read figread">
+    <li><span class="n">1</span><span>The same uploader, cursor and backoff; only the <b>sender</b> changes.</span></li>
+    <li><span class="n">2</span><span>Raw first, under a content-hash name.</span></li>
+    <li><span class="n">3</span><span>Rows go to tables; a <b>Batches</b> record goes last, as the "complete" marker.</span></li>
+    <li><span class="n">4</span><span>Views keep one row per message. A full replay: 20,264 rows in, 10,032 unique out.</span></li>
+  </ol>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Laptop → Blob + Data Explorer, queued ingestion, first copy wins</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Azure Function; streaming ingestion; <code>arg_max</code></p><p><span>refused on free trial; 403 for an Entra ID user; kept the latest copy, opposite to local</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>a permission is missing: it stops with the reason (401/403) instead of retrying forever</p></div>
+  </div>
+  <p class="where"><b>azure/sink.py</b> AzureSink.send · <b>azure/records.py</b> · <b>azure/schema.kql</b> (generated; a test keeps it in step)</p>
+</section>
+
+<!-- ═════════ REVISIONS ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Revision history</h2><span class="lbl">git log, pipeline only</span></div>
+  <div class="tlw"><div class="tl tl7">
+    <div><time>10 Nov</time>Local pipeline: capture, upload, ingest, dedupe, analyse</div>
+    <div><time>11 Nov</time>Schema v3: pH and CO₂ (contract v2)</div>
+    <div><time>14 Nov</time>Azure plan checked against Microsoft docs; £0 ceiling</div>
+    <div class="bad"><time>15 Nov</time>Function refused on the free trial</div>
+    <div><time>15 Nov</time>Laptop → Blob + Data Explorer works end to end</div>
+    <div class="bad"><time>16 Nov</time>Audit: reused numbers vanished; any 200 moved the cursor</div>
+    <div><time>16 Nov</time>Sequence continuation, conflict quarantine, file ID, arg_min</div>
+  </div></div>
+</section>
+
+<!-- ═════════ REDLINES ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Redlines · known limits</h2><span class="lbl">say these before they're asked</span></div>
+  <div class="red">
+    <div data-n="1"><b>Azure doesn't quarantine conflicts</b>Its views keep the first copy of a key. A reused number with different data is hidden, not flagged as it is locally.</div>
+    <div data-n="2"><b>Live cluster lags the code</b>The arg_max → arg_min fix only takes effect once schema.kql is re-run on the cluster.</div>
+    <div data-n="3"><b>Local ingest has no login</b>It listens on 127.0.0.1 only. Fine for one machine, not a network service.</div>
+    <div data-n="4"><b>Blob role can delete</b>The smallest built-in write role also deletes. True write-only needs a custom role or immutable storage.</div>
+  </div>
+</section>
+
+<!-- ═════════ QUIZ ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Teach-back</h2><span class="lbl">tap a card to flip</span></div>
+  <div class="cards">
+    <button class="card" aria-pressed="false"><span class="lbl">Q1 · buffer</span><span class="q">Why write to a log file before sending anything?</span><span class="a">Memory dies with the process. An fsynced append-only log survives crashes and outages, so readings just wait.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q2 · delivery</span><span class="q">Why at-least-once and not exactly-once?</span><span class="a">The sender can't tell "stored, reply lost" from "never arrived". So resend, and make repeats harmless with a dedupe key.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q3 · cursor</span><span class="q">Why store a file ID with the cursor?</span><span class="a">An offset is only valid in its own file. A replaced log would otherwise be partly skipped. Inode alone fails: Linux reuses them.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q4 · dedupe</span><span class="q">Same key, different content. What happens?</span><span class="a">Quarantined as sequence_conflict with the raw line. Dropping it as a duplicate would silently lose real data.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q5 · durability</span><span class="q">What must be true before the ingest replies 200?</span><span class="a">Raw batch fsynced and the transaction committed with synchronous = FULL. The 200 promises it survives a power cut.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q6 · Azure</span><span class="q">Why no Azure Function?</span><span class="a">The free trial refused Flex Consumption. Keeping the £0 hard cap mattered more, so the laptop uploader does its job.</span></button>
+  </div>
+</section>
+
+<p class="where">Fig 4 is a toy model of the uploader, ingest and store rules in algae_sim/pipeline at <a href="https://github.com/stev004/algae-sim">17c8e72</a>. Evidence numbers come from docs/data-pipeline.md (demo and Azure runs, 15 Nov 2026). Next sheet: 05 · AutoLab &amp; audit.</p>
+</main>
+
+<script>
+// Shared drawing helpers (same as sheet 2).
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (parent) parent.append(e); return e; };
+const txt = (s, a, parent) => { const e = el("text", a, parent); e.textContent = s; return e; };
+const mark = (parent, n, x, y) => { const g = el("g", {}, parent); el("circle", { cx: x, cy: y, r: 8, fill: "var(--bg-deep)", stroke: "var(--amber)", "stroke-width": 1.4 }, g); txt(n, { x, y: y + 3.5, "text-anchor": "middle", style: "fill:var(--amber);font-size:10px;font-weight:500" }, g); };
+const pathOf = (pts, sx, sy) => pts.map((p, i) => (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1)).join("");
+function axes(svg, o) {
+  const g = el("g", {}, svg), L = o.x0 ?? 34, T = o.y0 ?? 24, W = o.w ?? 276, H = o.h ?? 126;
+  const sx = v => L + (v - o.xmin) / (o.xmax - o.xmin) * W, sy = v => T + H - (v - o.ymin) / (o.ymax - o.ymin) * H;
+  for (const v of o.xt) { el("line", { x1: sx(v), y1: T, x2: sx(v), y2: T + H, stroke: "var(--grid-major)" }, g); txt(v, { x: sx(v), y: T + H + 13, "text-anchor": "middle" }, g); }
+  for (const v of o.yt) { el("line", { x1: L, y1: sy(v), x2: L + W, y2: sy(v), stroke: "var(--grid-major)" }, g); txt(v, { x: L - 5, y: sy(v) + 3, "text-anchor": "end" }, g); }
+  el("path", { d: `M${L} ${T} V${T + H} H${L + W}`, fill: "none", stroke: "var(--line)", "stroke-width": 1.2 }, g);
+  if (o.xl) txt(o.xl, { x: L + W, y: T + H + 26, "text-anchor": "end" }, g);
+  if (o.yl) txt(o.yl, { x: L, y: T - 12, style: "fill:var(--ink)" }, g);
+  return { g, sx, sy, L, T, W, H };
+}
+// runs of 1s in a 0/1 series → rects on a strip
+function strip(g, series, sx, y, h, col, label) {
+  txt(label, { x: sx(0) - 5, y: y + h - 1, "text-anchor": "end" }, g);
+  el("rect", { x: sx(0), y, width: sx(series.length ? series[series.length - 1][0] : 0) - sx(0), height: h, fill: "none", stroke: "var(--faint)" }, g);
+  let start = null;
+  series.forEach(([t, v], i) => {
+    if (v && start === null) start = t;
+    if ((!v || i === series.length - 1) && start !== null) { el("rect", { x: sx(start), y, width: Math.max(1, sx(t) - sx(start)), height: h, fill: col }, g); start = null; }
+  });
+}
+
+// seeded random: mulberry32 + Box–Muller
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const read = (r, truth, off, sd, res, drop) => (drop && r() < drop) ? null : Math.round((truth + off + sd * gauss(r)) / res) * res;
+
+// one temperature loop: sensor → HysteresisController → ThermalCutout → Heater → thermal step
+function simTemp(o) {
+  const r = rng(o.seed ?? 7), dt = 10, steps = Math.round(o.hours * 3600 / dt);
+  let T = o.start ?? o.room, on = false, tripped = false, cut = false, tripAt = null, cutAt = null, maxT = T;
+  const out = [];
+  for (let k = 0; k <= steps; k++) {
+    const t = k * dt / 3600;
+    const m = read(r, T, o.offset || 0, 0.05, 0.1, o.drop || 0);
+    let cmd;
+    if (m === null) { on = false; cmd = 0; }
+    else if (tripped) { on = false; cmd = 0; }
+    else if (m >= 39) { tripped = true; tripAt ??= t; on = false; cmd = 0; }
+    else { if (m <= o.sp - o.band) on = true; else if (m >= o.sp + o.band) on = false; cmd = on ? 1 : 0; }
+    if (!cut && T >= 40) { cut = true; cutAt = t; }
+    const failed = o.stuck && t >= 1.5;
+    const applied = cut ? 0 : failed ? 1 : cmd;
+    out.push({ t, T, m, cmd, applied });
+    T += dt * (100 * applied - 5 * (T - o.room)) / 4180;
+    maxT = Math.max(maxT, T);
+  }
+  return { out, tripAt, cutAt, maxT };
+}
+
+// ── Fig 4: a toy model of the uploader, ingest and store rules in algae_sim/pipeline (17c8e72) ──
+const S = { f: { outage: true, lost: true, restart: false, oldfw: false, rotate: false } };
+const TICKS = 40, PER_TICK = 4, BATCH = 10, CAP = 8;
+
+function simulate() {
+  const f = S.f;
+  let log = [], cursor = 0, seq = 0, content = 0, wait = 0, backoff = 1, lostUsed = false, rotated = false, rotatedAt = null;
+  const store = new Map();
+  let made = 0, stored = 0, dup = 0, quar = 0, okN = 0, failN = 0;
+  const series = [];
+  for (let t = 0; t <= TICKS; t++) {
+    // device: restart, then append this tick's messages to the capture log
+    if (f.restart && t === 27) seq = f.oldfw ? 0 : seq;   // fixed firmware carries on after its log
+    for (let i = 0; i < PER_TICK; i++) { log.push({ key: "r1:" + seq, content: content++ }); seq++; made++; }
+    // log replaced: a new file once the old one is fully acknowledged
+    if (f.rotate && !rotated && t >= 33 && cursor === log.length - PER_TICK) {
+      log = log.slice(-PER_TICK); cursor = 0; rotated = true; rotatedAt = t;  // file ID differs → start at 0
+    }
+    // uploader: one attempt per tick unless backing off
+    let attempt = null;
+    if (wait > 0) { wait--; }
+    else if (cursor < log.length) {
+      const batch = log.slice(cursor, cursor + BATCH);
+      if (f.outage && t >= 6 && t <= 15) { attempt = "fail"; failN++; wait = backoff; backoff = Math.min(backoff * 2, CAP); }
+      else {
+        for (const m of batch) {   // ingest + store: key, then content hash
+          if (!store.has(m.key)) { store.set(m.key, m.content); stored++; }
+          else if (store.get(m.key) === m.content) dup++;
+          else quar++;
+        }
+        if (f.lost && !lostUsed && t >= 22) { lostUsed = true; attempt = "lost"; failN++; wait = backoff; backoff = Math.min(backoff * 2, CAP); }
+        else { cursor += batch.length; attempt = "ok"; okN++; backoff = 1; }
+      }
+    }
+    series.push({ t, buffered: log.length - cursor, stored, dup, quar, attempt });
+  }
+  // drain what's left after tick 40 so the final tally is complete
+  let guard = 0;
+  while (cursor < log.length && guard++ < 50) {
+    const batch = log.slice(cursor, cursor + BATCH);
+    for (const m of batch) { if (!store.has(m.key)) { store.set(m.key, m.content); stored++; } else if (store.get(m.key) === m.content) dup++; else quar++; }
+    cursor += batch.length;
+  }
+  return { series, made, stored, dup, quar, okN, failN, rotatedAt };
+}
+
+function drawFlow(r) {
+  const svg = document.getElementById("p-flow"); svg.replaceChildren();
+  const defs = el("defs", {}, svg), m = el("marker", { id: "fa", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+  el("path", { d: "M0 1 L9 5 L0 9", fill: "none", stroke: "var(--amber)", "stroke-width": 1.4 }, m);
+  const last = r.series[r.series.length - 1];
+  const boxes = [
+    ["DEVICE", "appends + fsync", `${r.made} made`],
+    ["CAPTURE LOG", "the buffer", `${last.buffered} waiting`],
+    ["UPLOADER", "cursor · backoff", `${r.okN} ok · ${r.failN} failed`],
+    ["INGEST", "parse · dedupe", `${r.dup} dup · ${r.quar} quar.`],
+    ["STORE", "SQLite / Azure", `${r.stored} stored once`]];
+  const bw = 112, gap = 25, y = 22, h = 76;
+  boxes.forEach(([t, s, c], i) => {
+    const x = 6 + i * (bw + gap);
+    el("rect", { x, y, width: bw, height: h, fill: "var(--bg-deep)", stroke: i === 4 ? "var(--amber)" : "var(--line)", "stroke-width": 1.5 }, svg);
+    txt(t, { x: x + bw / 2, y: y + 20, "text-anchor": "middle", style: "fill:var(--ink);font-size:11px;font-weight:500;letter-spacing:.06em" }, svg);
+    txt(s, { x: x + bw / 2, y: y + 36, "text-anchor": "middle" }, svg);
+    txt(c, { x: x + bw / 2, y: y + 60, "text-anchor": "middle", style: "fill:var(--amber);font-size:10px" }, svg);
+    if (i < 4) el("path", { d: `M${x + bw + 2} ${y + h / 2} H${x + bw + gap - 3}`, stroke: "var(--amber)", "stroke-width": 1.5, "marker-end": "url(#fa)" }, svg);
+  });
+  txt("the device only writes the log; a separate uploader process reads it", { x: 6, y: 124 }, svg);
+}
+
+function drawSim(r) {
+  const svg = document.getElementById("p-sim"); svg.replaceChildren();
+  const ser = r.series, ymax = Math.max(40, ...ser.map(p => Math.max(p.buffered, p.stored + 5)));
+  const top = Math.ceil(ymax / 40) * 40;
+  const a = axes(svg, { x0: 52, y0: 24, w: 592, h: 200, xmin: 0, xmax: TICKS, ymin: 0, ymax: top, xt: [0, 10, 20, 30, 40], yt: [0, top / 2, top], xl: "ticks", yl: "messages" });
+  if (S.f.outage) { el("rect", { x: a.sx(6), y: a.T, width: a.sx(15.99) - a.sx(6), height: a.H, fill: "var(--red)", "fill-opacity": .08 }, a.g); txt("ingest down", { x: a.sx(6) + 4, y: a.T + 12, style: "fill:var(--red)" }, a.g); }
+  [[S.f.lost, 22, "reply lost"], [S.f.restart, 27, S.f.oldfw ? "restart, numbering from 0" : "restart"], [S.f.rotate && r.rotatedAt !== null, r.rotatedAt, "log replaced"]].forEach(([on, t, l]) => {
+    if (!on) return;
+    el("line", { x1: a.sx(t), x2: a.sx(t), y1: a.T, y2: a.T + a.H, stroke: "var(--muted)", "stroke-dasharray": "2 3" }, a.g);
+    txt(l, { x: a.sx(t) + 3, y: a.T + 24 + (t === 27 ? 12 : 0), style: "fill:var(--muted)" }, a.g);
+  });
+  const area = ser.map(p => [p.t, p.buffered]);
+  el("path", { d: pathOf(area, a.sx, a.sy) + `L${a.sx(TICKS)} ${a.sy(0)} L${a.sx(0)} ${a.sy(0)}Z`, fill: "var(--amber)", "fill-opacity": .22, stroke: "var(--amber)", "stroke-width": 1.2 }, a.g);
+  el("path", { d: pathOf(ser.map(p => [p.t, p.stored]), a.sx, a.sy), fill: "none", stroke: "var(--line)", "stroke-width": 2 }, a.g);
+  el("path", { d: pathOf(ser.map(p => [p.t, p.dup]), a.sx, a.sy), fill: "none", stroke: "var(--line)", "stroke-width": 1.4, "stroke-dasharray": "5 4" }, a.g);
+  el("path", { d: pathOf(ser.map(p => [p.t, p.quar]), a.sx, a.sy), fill: "none", stroke: "var(--red)", "stroke-width": 1.8 }, a.g);
+  // attempts strip
+  const y = 262;
+  txt("uploads", { x: a.L - 5, y: y + 9, "text-anchor": "end" }, a.g);
+  el("rect", { x: a.L, y, width: a.W, height: 10, fill: "none", stroke: "var(--faint)" }, a.g);
+  const w = a.sx(1) - a.sx(0);
+  ser.forEach(p => { if (p.attempt) el("rect", { x: a.sx(p.t) - w * .4, y, width: w * .8, height: 10, fill: p.attempt === "ok" ? "var(--line)" : "var(--red)" }, a.g); });
+  const peak = ser.reduce((m, p) => p.buffered > m.buffered ? p : m, ser[0]);
+  mark(a.g, "A", a.sx(peak.t), Math.max(a.T + 9, a.sy(peak.buffered) - 14));
+  mark(a.g, "B", a.sx(36), a.sy(ser[36].stored) - 14);
+  mark(a.g, "C", a.sx(30), Math.min(a.T + a.H - 9, a.sy(ser[30].dup) - 12));
+  mark(a.g, "D", a.sx(TICKS) + 14, y + 5);
+  const lost = r.made - r.stored - r.quar;
+  document.getElementById("sim-status").textContent =
+    `device made ${r.made} · stored once ${r.stored} · duplicates ${r.dup} · quarantined ${r.quar} · lost ${lost}` +
+    (S.f.oldfw && S.f.restart ? " · old firmware reused sequence numbers: the conflicts are kept in quarantine, not dropped" : "");
+}
+
+// ── static diagrams ──
+function box(svg, x, y, w, h, o = {}) { return el("rect", { x, y, width: w, height: h, fill: o.fill ?? "var(--bg-deep)", stroke: o.stroke ?? "var(--line)", "stroke-width": 1.4, "stroke-dasharray": o.dash ?? "none", "fill-opacity": o.op ?? 1 }, svg); }
+function arrowDefs(svg, id, col = "var(--amber)") { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, el("defs", {}, svg)); el("path", { d: "M0 1 L9 5 L0 9", fill: "none", stroke: col, "stroke-width": 1.4 }, m); }
+
+function drawLog() {
+  const svg = document.getElementById("p-log");
+  const n = 14, w = 42, x0 = 18, y = 50, h = 56;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * w, acked = i < 7, torn = i === n - 1;
+    box(svg, x, y, w - 4, h, { fill: acked ? "var(--faint)" : torn ? "none" : "var(--amber)", op: acked ? .35 : torn ? 1 : .25, stroke: torn ? "var(--amber)" : "var(--line)", dash: torn ? "4 3" : "none" });
+    txt(torn ? "…" : "#" + (100 + i), { x: x + (w - 4) / 2, y: y + 32, "text-anchor": "middle", style: `fill:${acked ? "var(--muted)" : "var(--ink)"}` }, svg);
+  }
+  const cx = x0 + 7 * w - 2;
+  el("line", { x1: cx, x2: cx, y1: y - 22, y2: y + h + 12, stroke: "var(--amber)", "stroke-width": 2 }, svg);
+  txt("cursor (byte offset)", { x: cx + 6, y: y - 12, style: "fill:var(--amber)" }, svg);
+  txt("telemetry.jsonl  · append →", { x: x0, y: y + h + 34 }, svg);
+  txt("uploader-cursor.json  {\"offset\": …, \"file_id\": …}", { x: x0 + 7 * w, y: y + h + 34 }, svg);
+  mark(svg, 1, x0 + 3 * w, y - 14); mark(svg, 2, cx - 14, y + h + 14); mark(svg, 3, x0 + 10 * w, y - 14); mark(svg, 4, x0 + (n - 1) * w + 18, y - 14);
+}
+
+function drawSeq() {
+  const svg = document.getElementById("p-seq"); arrowDefs(svg, "sa");
+  const xu = 40, xi = 280;
+  txt("UPLOADER", { x: xu, y: 14, "text-anchor": "middle", style: "fill:var(--ink)" }, svg);
+  txt("INGEST", { x: xi, y: 14, "text-anchor": "middle", style: "fill:var(--ink)" }, svg);
+  [xu, xi].forEach(x => el("line", { x1: x, x2: x, y1: 22, y2: 205, stroke: "var(--faint)" }, svg));
+  const row = (y, n, back, label, col) => {
+    el("path", { d: `M${xu} ${y} L${xi - 2} ${y + 12}`, stroke: "var(--amber)", "stroke-width": 1.4, "marker-end": "url(#sa)" }, svg);
+    if (back === "ok") el("path", { d: `M${xi} ${y + 20} L${xu + 2} ${y + 32}`, stroke: "var(--line)", "stroke-width": 1.4, "marker-end": "url(#sa)" }, svg);
+    if (back === "lost") { el("path", { d: `M${xi} ${y + 20} L${(xu + xi) / 2} ${y + 26}`, stroke: "var(--red)", "stroke-width": 1.4, "stroke-dasharray": "3 3" }, svg); txt("✕", { x: (xu + xi) / 2 - 4, y: y + 31, style: "fill:var(--red);font-size:13px" }, svg); }
+    if (back === "down") txt("✕", { x: xi - 22, y: y + 16, style: "fill:var(--red);font-size:13px" }, svg);
+    txt(label, { x: xu + 8, y: y + 46, style: `fill:${col}` }, svg);
+    mark(svg, n, xu - 22, y + 6);
+  };
+  row(28, 1, "ok", "200, lines match → cursor moves", "var(--line)");
+  row(92, 2, "lost", "stored, no reply → resend → duplicates", "var(--red)");
+  row(156, 3, "down", "unreachable → cursor stays, back off", "var(--red)");
+}
+
+function drawBackoff() {
+  const svg = document.getElementById("p-backoff");
+  const a = axes(svg, { x0: 30, y0: 18, w: 260, h: 74, xmin: 0.5, xmax: 7.5, ymin: 0, ymax: 9, xt: [1, 2, 3, 4, 5, 6, 7], yt: [0, 4, 8], xl: "failed attempt", yl: "wait, s" });
+  [0.5, 1, 2, 4, 8, 8, 8].forEach((v, i) => { const x = a.sx(i + 1); el("rect", { x: x - 12, y: a.sy(v), width: 24, height: a.sy(0) - a.sy(v), fill: "var(--amber)", "fill-opacity": .6 }, a.g); txt(v, { x, y: a.sy(v) - 3, "text-anchor": "middle", style: "fill:var(--ink)" }, a.g); });
+}
+
+function drawFileId() {
+  const svg = document.getElementById("p-fileid");
+  const file = (x, title, lines, first, n) => {
+    txt(title, { x, y: 18, style: "fill:var(--ink)" }, svg);
+    box(svg, x, 26, 260, 26 + lines * 16, {});
+    txt("inode 4417", { x: x + 8, y: 42, style: "fill:var(--muted)" }, svg);
+    for (let i = 0; i < lines; i++) txt(i === 0 ? first : `{"sequence": ${n + i}, …}`, { x: x + 8, y: 62 + i * 16, style: `fill:${i === 0 ? "var(--amber)" : "var(--muted)"}` }, svg);
+  };
+  file(14, "old log (deleted)", 4, '{"device_id":"bank/r1","sequence":0,"timestamp":"…06:00"}', 0);
+  file(370, "new log, same name", 6, '{"device_id":"bank/r1","sequence":0,"timestamp":"…09:40"}', 0);
+  el("line", { x1: 14 + 260, x2: 14 + 260, y1: 26, y2: 120, stroke: "var(--amber)", "stroke-width": 2 }, svg);
+  txt("cursor = end of old file", { x: 14 + 200, y: 140, "text-anchor": "middle", style: "fill:var(--amber)" }, svg);
+  txt("same inode ✓  first-line hash ✕  → reset to 0", { x: 370, y: 160, style: "fill:var(--green)" }, svg);
+  mark(svg, 1, 14 + 260 + 14, 40); mark(svg, 2, 370 + 92, 42); mark(svg, 3, 360, 62); mark(svg, 4, 360, 156);
+}
+
+function drawGate() {
+  const svg = document.getElementById("p-gate"); arrowDefs(svg, "ga");
+  box(svg, 10, 60, 120, 60, {}); txt("10,035 lines", { x: 70, y: 86, "text-anchor": "middle", style: "fill:var(--ink)" }, svg); txt("from the demo", { x: 70, y: 102, "text-anchor": "middle" }, svg);
+  box(svg, 180, 50, 110, 80, { stroke: "var(--amber)" }); txt("parse_line", { x: 235, y: 86, "text-anchor": "middle", style: "fill:var(--amber)" }, svg); txt("pure, no I/O", { x: 235, y: 102, "text-anchor": "middle" }, svg);
+  el("path", { d: "M132 90 H176", stroke: "var(--amber)", "stroke-width": 1.5, "marker-end": "url(#ga)" }, svg);
+  el("path", { d: "M292 76 L346 40", stroke: "var(--line)", "stroke-width": 1.5, "marker-end": "url(#ga)" }, svg);
+  el("path", { d: "M292 104 L346 140", stroke: "var(--red)", "stroke-width": 1.5, "marker-end": "url(#ga)" }, svg);
+  box(svg, 350, 18, 120, 44, {}); txt("10,032 clean rows", { x: 410, y: 44, "text-anchor": "middle", style: "fill:var(--ink)" }, svg);
+  box(svg, 350, 118, 120, 44, { stroke: "var(--red)" }); txt("3 quarantined", { x: 410, y: 144, "text-anchor": "middle", style: "fill:var(--red)" }, svg);
+  const reasons = ["invalid_json", "not_an_object", "unsupported_schema_version", "invalid_sequence", "missing_field", "invalid_field", "invalid_timestamp", "implausible_value", "unknown_kind"];
+  txt("reason codes", { x: 500, y: 16, style: "fill:var(--ink)" }, svg);
+  const hit = { invalid_json: "torn write", unsupported_schema_version: "old schema", implausible_value: "412 °C" };
+  reasons.forEach((r, i) => txt(r + (hit[r] ? "  ← " + hit[r] : ""), { x: 500, y: 34 + i * 16, style: hit[r] ? "fill:var(--red)" : "" }, svg));
+  mark(svg, 1, 70, 46); mark(svg, 2, 486, 40); mark(svg, 3, 486, 140); mark(svg, 4, 490, 178);
+}
+
+function drawTree() {
+  const svg = document.getElementById("p-tree"); arrowDefs(svg, "ta2");
+  const node = (x, y, w, t, s, col) => { box(svg, x, y, w, 46, { stroke: col }); txt(t, { x: x + w / 2, y: y + 20, "text-anchor": "middle", style: `fill:${col === "var(--line)" ? "var(--ink)" : col}` }, svg); if (s) txt(s, { x: x + w / 2, y: y + 36, "text-anchor": "middle" }, svg); };
+  const arr = (x1, y1, x2, y2, l) => { el("path", { d: `M${x1} ${y1} L${x2} ${y2}`, stroke: "var(--amber)", "stroke-width": 1.4, "marker-end": "url(#ta2)" }, svg); if (l) txt(l, { x: (x1 + x2) / 2 + 6, y: (y1 + y2) / 2 - 4, style: "fill:var(--amber)" }, svg); };
+  node(14, 70, 150, "(device_id, sequence)", "insert or ignore", "var(--line)");
+  node(230, 10, 130, "new key", "store the row", "var(--green)");
+  node(230, 120, 130, "key exists", "compare content hash", "var(--line)");
+  node(440, 80, 200, "same hash: duplicate", "count it, store nothing", "var(--line)");
+  node(440, 140, 200, "different: sequence_conflict", "quarantine with raw line", "var(--red)");
+  arr(164, 84, 228, 40, "new"); arr(164, 104, 228, 140, "seen");
+  arr(360, 136, 438, 106); arr(360, 150, 438, 160);
+  mark(svg, 1, 14, 62); mark(svg, 2, 230, 112); mark(svg, 3, 440, 72); mark(svg, 4, 640, 132);
+}
+
+function drawDurable() {
+  const svg = document.getElementById("p-durable"); arrowDefs(svg, "da");
+  const steps = [["receive", "resend: nothing kept"], ["raw → fsync", "resend: raw kept for audit"], ["parse", "resend: same result"], ["commit FULL", "safe; reply lost → duplicates"], ["reply 200", "safe"], ["cursor → fsync", "safe; else resend → duplicates"]];
+  const w = 96, gap = 12;
+  steps.forEach(([s, c], i) => {
+    const x = 8 + i * (w + gap);
+    box(svg, x, 34, w, 40, { stroke: i === 1 || i === 3 ? "var(--amber)" : "var(--line)" });
+    txt(s, { x: x + w / 2, y: 58, "text-anchor": "middle", style: "fill:var(--ink)" }, svg);
+    if (i < steps.length - 1) el("path", { d: `M${x + w + 1} 54 H${x + w + gap - 2}`, stroke: "var(--amber)", "stroke-width": 1.4, "marker-end": "url(#da)" }, svg);
+    txt("⚡ crash here:", { x: x + 4, y: 96, style: "fill:var(--red)" }, svg);
+    c.split("; ").forEach((part, j) => txt(part, { x: x + 4, y: 112 + j * 14, style: "fill:var(--muted)" }, svg));
+  });
+  txt("ingest side", { x: 8, y: 22 }, svg); txt("uploader side", { x: 8 + 5 * (w + gap), y: 22 }, svg);
+  mark(svg, 1, 8 + 2 * (w + gap) + w / 2, 22); mark(svg, 2, 646, 96); mark(svg, 3, 646, 130); mark(svg, 4, 8 + (w + gap) + w - 6, 28);
+}
+
+function drawAzure() {
+  const svg = document.getElementById("p-azure"); arrowDefs(svg, "aa");
+  box(svg, 10, 70, 140, 60, {}); txt("laptop uploader", { x: 80, y: 96, "text-anchor": "middle", style: "fill:var(--ink)" }, svg); txt("AzureSink as sender", { x: 80, y: 112, "text-anchor": "middle" }, svg);
+  box(svg, 220, 14, 170, 56, {}); txt("Blob Storage · raw", { x: 305, y: 38, "text-anchor": "middle", style: "fill:var(--ink)" }, svg); txt("named by content hash", { x: 305, y: 54, "text-anchor": "middle" }, svg);
+  box(svg, 220, 104, 170, 82, {}); txt("Data Explorer tables", { x: 305, y: 126, "text-anchor": "middle", style: "fill:var(--ink)" }, svg);
+  ["Environment · Od", "Rejected", "Batches (last = complete)"].forEach((t, i) => txt(t, { x: 305, y: 144 + i * 14, "text-anchor": "middle" }, svg));
+  box(svg, 460, 104, 186, 82, { stroke: "var(--amber)" }); txt("materialised views", { x: 553, y: 126, "text-anchor": "middle", style: "fill:var(--amber)" }, svg);
+  txt("arg_min(ingested_at, *)", { x: 553, y: 144, "text-anchor": "middle", style: "fill:var(--ink)" }, svg); txt("by device_id, sequence", { x: 553, y: 158, "text-anchor": "middle" }, svg); txt("→ HoldSummary(), 45 holds", { x: 553, y: 174, "text-anchor": "middle" }, svg);
+  el("path", { d: "M152 88 L216 46", stroke: "var(--amber)", "stroke-width": 1.5, "marker-end": "url(#aa)" }, svg);
+  el("path", { d: "M152 112 L216 140", stroke: "var(--amber)", "stroke-width": 1.5, "marker-end": "url(#aa)" }, svg);
+  el("path", { d: "M392 145 H456", stroke: "var(--amber)", "stroke-width": 1.5, "marker-end": "url(#aa)" }, svg);
+  txt("1 raw", { x: 170, y: 58, style: "fill:var(--amber)" }, svg); txt("2 queued ingestion", { x: 160, y: 150, style: "fill:var(--amber)" }, svg);
+  txt("£0 · hard spending cap · free cluster", { x: 440, y: 40, style: "fill:var(--green)" }, svg);
+  txt("no Function: refused on free trial", { x: 440, y: 58 }, svg);
+  mark(svg, 1, 10, 62); mark(svg, 2, 396, 30); mark(svg, 3, 396, 112); mark(svg, 4, 640, 96);
+}
+
+function render() { const r = simulate(); drawFlow(r); drawSim(r); }
+document.querySelectorAll(".fault").forEach(b => b.addEventListener("click", () => {
+  const f = b.dataset.f; S.f[f] = !S.f[f];
+  if (f === "oldfw" && S.f.oldfw) S.f.restart = true;
+  if (f === "restart" && !S.f.restart) S.f.oldfw = false;
+  document.querySelectorAll(".fault").forEach(x => x.setAttribute("aria-pressed", S.f[x.dataset.f]));
+  render();
+}));
+document.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") === "true" ? "false" : "true")));
+drawLog(); drawSeq(); drawBackoff(); drawFileId(); drawGate(); drawTree(); drawDurable(); drawAzure(); render();
+</script>

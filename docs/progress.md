@@ -2,15 +2,21 @@
 
 [Project overview](../README.md) · [Working agreement](../AGENTS.md) · [Architecture](architecture.md) · [Model](model.md) · [Data pipeline](data-pipeline.md)
 
-## Current handoff — 2026-11-15
+## Current handoff — 2026-12-09
 
-**State.** algae-sim is complete as a portfolio piece. The [case study](case-study.md) is the entry point.
-- It speaks AutoLab culture contract v2, pinned to AutoLab `176cebc` (stage 8 plus the audit fixes; AutoLab main since 2026-11-19).
-- Growth uses cited *C. vulgaris* values, with self-shading ([model.md](model.md)).
-- Against a real experiment, 9 of 12 runs pass at a 5 cm light path, but the temperature ranking is backwards ([validation.md](validation.md)).
-- Benchmark: +2.4 % hypervolume over random search, 24 of 30 runs, p = 0.001, all from thin, cheap cultures. With parallel batches of 3 on 9 reactors, about the same result comes in 6 culture rounds instead of 18 (−1.0 % to +1.6 %) ([benchmark.md](benchmark.md)).
-- The data pipeline runs locally and on Azure at £0 ([data-pipeline.md](data-pipeline.md)).
-- Tests and demos: see the 2026-11-16 entry below.
+**State.** `main` at `f132235` (PRs #2, #3 and #4 merged 2026-12-09). The [case study](case-study.md) is still the portfolio entry point; its headline numbers are unchanged.
+- **Reactor and AutoLab:** culture contract v2, pinned to AutoLab `176cebc`. AutoLab `main` is now `0d11840`, which adds controller-declared resource metrics; that isn't pinned yet (see slice 4 below).
+- **Device:** HTTP and SiLA 2 (TLS by default) on one `DeviceService`. Run it with `device serve --sila-port N`; demo in `scripts/sila_demo.py`.
+- **Model:**
+  - Growth uses cited *C. vulgaris* values with self-shading ([model.md](model.md)). Against Pinto 2026, 9 of 12 runs pass at a 5 cm light path, but the temperature ranking is backwards ([validation.md](validation.md)).
+  - Droop N/P limitation exists, off by default, **not validated**: the pre-registered check failed the nitrogen response, 0.66 against a measured 1.04 ([validation-nutrients.md](validation-nutrients.md)).
+- **Benchmark:** +2.4 % hypervolume over random search (24 of 30 runs, p = 0.001), all from thin, cheap cultures; parallel batches of 3 on 9 reactors give about the same in 6 rounds instead of 18 ([benchmark.md](benchmark.md)).
+- **Liquid-handling milestone** ([plan](plans/liquid-handling.md)):
+  - slice 1 (nutrients) done;
+  - the AutoLab spike is done: culture contract, plus the resource-metrics change now in AutoLab `0d11840`;
+  - slice 2 (`algae_sim/plate/`, `scripts/plate_demo.py`) done;
+  - **slice 3, the PyLabRobot robot, is next.**
+- **Checks:** `uv run pytest` (224 passed on `main`) and `uv run ruff check .`. `scripts/check_reproduction.py --runs 1` reproduces all 72 committed benchmark rows. Fresh environments need `uv sync --all-extras` first.
 
 **Azure resources, all Steven's:**
 - resource group `rg-algae-sim-pipeline` (UK South) on a free-trial subscription, holding storage account `stalgaesim1107` and its private container `raw`;
@@ -18,12 +24,51 @@
 - the Entra user `aaduser=0f45a5f8-…;0235cd2d-…`, which has Ingestor and Viewer on `algae`;
 - local addresses in `configs/azure.local.json` (git-ignored).
 
-**Open threads:**
-- **Azure free account lapses around 2026-12-14.** Steven moves next. Default: let it lapse; the subscription is disabled and nothing is charged. The storage account and blobs then go, which is fine, since they're regenerable from `runs/pipeline-demo`. The Data Explorer free cluster is separate and lasts a year, unless Microsoft withdraws the free tier. Optional tidy-up: delete `rg-algae-sim-pipeline` in the portal. If he upgrades instead, add a £5 budget alert first.
-- **Open-source lab-automation contribution.** Steven is taking this to his separate Bio-OSS session, not this repo. Leading candidate: PyLabRobot. Starter issues: #1255–1260 (docs), #1243 (good first issue). Stronger second contribution: #1376, per-protocol time and consumption tracking. Nothing to do here.
-- **Applications for lab-automation roles.** Steven moves next, with the `apply` skill, using the case study as the centrepiece.
-- **Later AutoLab stage 8 slices** are tracked in AutoLab's `STATE.md`, not here: seeded slot-to-group randomisation, and scheduling across campaigns. If one lands, algae-sim's side is to move the pin, rerun `benchmark run ... --arms optimiser random grid` (expect byte-identical observations), then rerun `--arms batch`.
-- **Optional model work, only on Steven's agreement:** a strain-specific temperature curve and a nitrogen limit, each checked against a dataset it wasn't fitted to. Also optional: a small real-hardware loop behind the same device contract.
+**Open threads.** Agreed with Steven on 2026-12-09: the first three continue in a new thread.
+
+1. **Re-run `schema.kql` on the live cluster.** Steven moves next.
+   - Why: since 2026-11-16 the cluster lacks the `arg_min` (first-copy) views; since 2026-12-08 it lacks the `content_hash` column, `SequenceConflicts()` and the conflict count in `PipelineHealth()`.
+   - How: run each command in `algae_sim/azure/schema.kql` in the Data Explorer web UI (select it, then Run).
+   - Rows ingested before then have no hash and aren't checked for conflicts.
+2. **Anatomy guide, sheets 3–5 are stale.** An agent moves next.
+   - Sources are in `docs/anatomy/0[1-5]-*.html`; the private artifacts are `9pbt6E21vkJQDsUXuX4cVF` (sheet 1), `KQJJLouuqvVG4BP67jPavV` (2), `S1JhU6K7V7frN8h9gqdirr` (3), `WW2uTkGri9Jr97nWgWaZPo` (4) and `RSzN7FNnqePTg6yiidask5` (5).
+   - Sheet 3: a refused reconnect after a lost reply is now ambiguous, not retry-safe; the 30-day clock cap applies only during a hold; SiLA 2 is the second front door.
+   - Sheet 4: redline 1 (Azure hides reused sequences) is fixed by `SequenceConflicts()`.
+   - Sheet 5: `campaign.py` bounds are 20–34 °C.
+   - Possibly add sheets for SiLA and the plate. Republish to the same artifacts.
+3. **Liquid-handling slice 3: the robot.** An agent moves next, per the plan's slice 3.
+   - New optional extra `lab = ["pylabrobot==0.2.2"]`, using the non-deprecated names (`cor_96_wellplate_360uL_Fb`, `set_volume`); 1.0.0b1 is still beta.
+   - Code in `algae_sim/lab/`: a STARlet deck with tips, a stock reservoir and the assay plate. A protocol compiles recipes into steps, checks the tip budget and dead volume first, and updates `algae_sim.plate.Plate` with pipetting error. A `PlateReaderBackend` reads from the plate.
+   - A 2026-12-08 spike confirmed the simulator tracks tips and volumes and raises `NoTipError` / `TooLittleLiquidError`.
+4. **The `carbon-supply` branch is pushed, with no PR.** Steven decides whether it merges.
+   - It holds a CO₂ gas-transfer model, off by default. It was pre-registered in `docs/validation-carbon.md` (on that branch); the nutrient fixes are merged in, and its 225 tests pass.
+   - Result: it fixes the high-N overgrowth (E10 0.92 g/L, in range) but still fails the nitrogen response (0.76 against 1.04).
+   - It also found that Pinto's medium has 500 mg/L NaHCO₃, and that `carbon.py`'s fixed 8 h air exchange is inconsistent with a kLa.
+   - Next science step, if wanted: growth on stored carbon after nitrogen runs out.
+   - The worktree `.claude/worktrees/agent-a89be8b9e6a4442f8` can be removed once it's merged or dropped.
+5. **Slice 4, AutoLab drives the screen:** waits on slice 3.
+   - Repin AutoLab to `0d11840` in `pyproject.toml` (`[tool.uv.sources]`), then `uv lock`.
+   - The plate controller declares `resource_metrics`, e.g. `{"nitrate": {"metric": "nitrate_mg", "unit": "milligram"}}`.
+   - Wells are reactors and nutrients are untracked variables, with a randomised well map per plate.
+   - AutoLab CI run 48222716842 on `0d11840` was still running when this was written; check it first.
+6. **Hand-fix exercises are parked** at Steven's request (`HAND_FIX.md`, untracked and git-excluded). Exercise 2's bug class turned up for real in `DeviceClient` and was fixed by an agent (`06f1f58`), so exercise 2 needs a new target if it's resumed.
+7. **Azure free account lapses around 2026-12-14.** Steven moves next. Default: let it lapse; nothing is charged, and the storage account and blobs (regenerable from `runs/pipeline-demo`) go. The Data Explorer free cluster lasts a year. If he upgrades instead, add a £5 budget alert first.
+8. **Unchanged background threads:**
+   - the PyLabRobot open-source contribution (Steven's Bio-OSS session);
+   - lab-automation applications (the `apply` skill);
+   - later AutoLab stage-8 slices (tracked in AutoLab's `STATE.md`; on a repin, rerun the benchmark arms and expect byte-identical observations).
+
+## 2026-12-09 — Review fixes, merges, carbon supply, AutoLab resource metrics
+
+- **Decision (Steven):** keep the nutrient model illustrative and move on to the plate; have carbon supply modelled for real by a subagent in parallel; do the AutoLab change in the real `~/Documents/autolab` repo, not a nested worktree; merge the stacked PRs; carry the schema, Anatomy and slice 3 into a new thread.
+- **Review fixes before merging (Codex, PRs #3 and #4):**
+  - Growth and death are now separated in `step_nutrients` (`f56f4f0`). Dead cells take their quota; **maintenance respiration doesn't**. A first fix treated all loss as death, which drained nitrogen from stalled cultures until they shrank fourfold; it was caught by rerunning the pre-registered check, and the registered numbers are unchanged.
+  - Uptake is capped at the cells' capacity, which mattered for phosphorus at steps over about 300 s.
+  - Plate (`f64360d`): part-steps carry over between `advance` calls; an overfill from pipetting error spills and is logged as `spilled_ul`; grazed cells take their nutrients with them.
+- **Merged:** #2 (SiLA 2 and fixes), #3 (nutrients), #4 (plate) into `main` (`f132235`); CI was green on each head.
+- **Carbon supply** (subagent, branch `carbon-supply`, pushed): rules committed first (`ae2cb8d`), then parameters, code and results. It passes the E10 cap, early growth and day-14 accuracy, and fails the nitrogen response (0.76). Carbon only partly explains the Pinto cap.
+- **AutoLab:** controllers can declare resource metrics (AutoLab ADR 0006, commits `e4ba8c5` and `e844958`, merged to AutoLab `main` at `0d11840` by its session). algae-sim's adapters are unaffected until the repin.
+- **Anatomy guide:** five blueprint sheets, published as private artifacts; sources committed in `docs/anatomy/` (see open thread 2).
 
 ## 2026-12-08 — The plate as a simulated instrument (plan slice 2)
 

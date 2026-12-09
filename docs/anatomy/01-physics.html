@@ -1,0 +1,696 @@
+<title>Anatomy of algae-sim</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+/* Layout: a single blueprint sheet. Title block, then one drawing (Fig 1), then one "detail" panel per idea:
+   takeaway → live diagram → equation → chose / rejected / breaks strip. Words are captions, never paragraphs.
+   Deliberately single-theme: a blueprint is blue in any room. */
+:root {
+  --bg: #0f3c6b;          /* cyanotype blue */
+  --bg-deep: #0b3159;
+  --grid: rgba(190, 220, 255, .07);
+  --grid-major: rgba(190, 220, 255, .13);
+  --line: #d6e8ff;        /* white linework */
+  --ink: #f2f8ff;
+  --muted: #8fb4dc;
+  --faint: rgba(214, 232, 255, .28);
+  --amber: #ffd27a;       /* light */
+  --red: #ff7a66;         /* redline */
+  --green: #8be0a4;       /* culture */
+  --f-title: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+  color: var(--ink); font: 400 15px/1.55 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px;
+}
+main { max-width: 820px; margin: 0 auto; display: grid; gap: 28px }
+h1, h2 { font-family: var(--f-title); text-transform: uppercase; letter-spacing: .04em; margin: 0; line-height: 1.05; text-wrap: balance }
+p { margin: 0 }
+code, .m { font-family: var(--f-mono); font-size: .86em }
+a { color: var(--amber) }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px }
+.lbl { font: 500 11px/1.3 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+
+/* sheet frame: double rule like a drawing border */
+.sheet { border: 1.5px solid var(--line); outline: 1px solid var(--faint); outline-offset: 4px; background: rgba(11, 49, 89, .55) }
+
+/* title block */
+.tb { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+.tb-title { padding: 18px 20px; display: grid; gap: 8px; border-right: 1.5px solid var(--line) }
+.tb-title h1 { font-size: clamp(38px, 8vw, 64px); font-weight: 700 }
+.tb-title p { color: var(--muted); max-width: 46ch }
+.tb-cells { display: grid; grid-template-columns: repeat(2, auto); align-content: stretch }
+.tb-cells div { padding: 8px 14px; border-bottom: 1px solid var(--faint); border-left: 1px solid var(--faint); display: grid; gap: 2px }
+.tb-cells b { font: 500 14px var(--f-mono); color: var(--ink) }
+.index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1.5px solid var(--line) }
+.index div { padding: 8px 10px; font: 600 15px/1.1 var(--f-title); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-left: 1px solid var(--faint) }
+.index div:first-child { border-left: 0 }
+.index span { display: block; font: 500 10px var(--f-mono); letter-spacing: .1em }
+.index .on { background: var(--line); color: var(--bg-deep) }
+
+/* panels */
+.panel { padding: 14px 16px 16px; display: grid; gap: 12px }
+.ph { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--faint); padding-bottom: 8px }
+.ph h2 { font-size: 26px; font-weight: 600 }
+.take { font-size: 18px; line-height: 1.4; max-width: 60ch }
+.take em { font-style: normal; color: var(--amber) }
+svg { display: block; width: 100%; height: auto; overflow: visible }
+svg text { font-family: var(--f-mono); fill: var(--muted); font-size: 10px }
+.split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: center }
+.note { font-size: 13.5px; color: var(--muted); display: grid; gap: 8px }
+.note b { color: var(--ink); font-weight: 500 }
+.eq { font: 400 14px var(--f-mono); border: 1px dashed var(--faint); padding: 8px 10px; overflow-x: auto; white-space: nowrap; color: var(--ink) }
+
+/* chose / rejected / breaks */
+.cr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--faint) }
+.cr div { padding: 9px 11px; font-size: 13.5px; line-height: 1.4; display: grid; gap: 4px; align-content: start; border-left: 1px solid var(--faint) }
+.cr div:first-child { border-left: 0 }
+.cr .ok .lbl { color: var(--green) }
+.cr .no .lbl { color: var(--muted) }
+.cr .no p { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint) }
+.cr .no p + p { text-decoration: none }
+.cr .bk .lbl { color: var(--red) }
+.where { font: 400 12px var(--f-mono); color: var(--muted) }
+.where b { color: var(--line); font-weight: 500 }
+
+/* controls */
+.ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px }
+.ctl label { display: grid; gap: 1px; font: 500 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+.ctl output { color: var(--amber); text-transform: none; letter-spacing: 0 }
+input[type=range] { width: 100%; accent-color: var(--amber) }
+
+/* gauges under fig 1 */
+.gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 0; border: 1px solid var(--faint) }
+.gauge { padding: 8px 10px; border-left: 1px solid var(--faint); display: grid; gap: 4px }
+.gauge:first-child { border-left: 0 }
+.gauge .bar { height: 6px; background: var(--faint); position: relative }
+.gauge .bar i { position: absolute; inset: 0 auto 0 0; background: var(--line) }
+.gauge b { font: 500 16px var(--f-mono) }
+.gauge.total b { font-size: 24px; color: var(--amber) }
+.gauge .x { font: 500 11px var(--f-mono); color: var(--muted) }
+
+/* timeline */
+.tlw { overflow-x: auto }
+.tl { display: grid; grid-template-columns: repeat(6, minmax(110px, 1fr)); min-width: 660px }
+.tl div { position: relative; padding: 30px 8px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--muted) }
+.tl div::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; border-top: 1.5px solid var(--line) }
+.tl div::after { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--bg); border: 1.5px solid var(--line) }
+.tl div.bad::after { border-color: var(--red); background: var(--red) }
+.tl div.bad { color: var(--red) }
+.tl time { display: block; font: 600 15px var(--f-title); text-transform: uppercase; color: var(--ink); letter-spacing: .04em }
+
+/* redlines */
+.red { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.red div { border: 1.5px solid var(--red); border-radius: 14px 4px 14px 4px; padding: 10px 12px 10px 40px; position: relative; font-size: 13.5px; line-height: 1.4; color: var(--ink) }
+.red div::before { content: attr(data-n); position: absolute; left: 10px; top: 9px; width: 20px; height: 18px; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--red); color: var(--bg-deep); font: 700 10px/22px var(--f-mono); text-align: center }
+.red b { color: var(--red); font-weight: 500; display: block }
+
+/* flashcards */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.card { border: 1px solid var(--line); min-height: 132px; padding: 12px; cursor: pointer; display: grid; align-content: space-between; gap: 8px; background: rgba(11, 49, 89, .6); text-align: left; color: var(--ink); font: 500 14px/1.35 var(--f-body) }
+.card .lbl { color: var(--amber) }
+.card .a { display: none; font-weight: 400; color: var(--muted); font-size: 13px }
+.card[aria-pressed="true"] { background: var(--line); color: var(--bg-deep) }
+.card[aria-pressed="true"] .q { display: none }
+.card[aria-pressed="true"] .a { display: block; color: var(--bg-deep) }
+.card[aria-pressed="true"] .lbl { color: var(--bg) }
+
+@media (max-width: 640px) {
+  .tb { grid-template-columns: minmax(0, 1fr) }
+  .tb-title { border-right: 0; border-bottom: 1.5px solid var(--line) }
+  .split, .cr, .red, .cards { grid-template-columns: minmax(0, 1fr) }
+  .cr div { border-left: 0; border-top: 1px solid var(--faint) }
+  .cr div:first-child { border-top: 0 }
+  .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .gauge { border-top: 1px solid var(--faint) }
+  .gauge.total { grid-column: 1 / -1 }
+  .index div { font-size: 12px; padding: 6px }
+}
+@keyframes rise { from { transform: translateY(0); opacity: .9 } to { transform: translateY(-160px); opacity: 0 } }
+.bub { animation: rise 3.4s linear infinite }
+@media (prefers-reduced-motion: reduce) { .bub { animation: none; opacity: 0 } }
+
+/* explanation scaffolding: why it exists / how to read / why this shape */
+.why { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; border-left: 3px solid var(--amber); padding: 7px 10px; background: rgba(255, 210, 122, .06); font-size: 14px; line-height: 1.45 }
+.why .lbl { color: var(--amber); padding-top: 2px }
+.read { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 13.5px; line-height: 1.45 }
+.read li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start }
+.read b { font-weight: 500; color: var(--amber) }
+.n { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--amber); color: var(--amber); font: 500 10.5px/17px var(--f-mono); text-align: center; display: inline-block; flex: none }
+.shape { border: 1px dashed var(--line); padding: 10px 12px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5 }
+.shape .lbl { color: var(--line) }
+.shape b { color: var(--amber); font-weight: 500 }
+.figread { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; border-top: 1px solid var(--faint); padding-top: 10px }
+@media (max-width: 640px) { .why { grid-template-columns: minmax(0, 1fr); gap: 2px } .figread { grid-template-columns: minmax(0, 1fr) } }
+
+/* ground-up ladder: each rung is one question answered, building to the chart */
+.ladder { display: grid; gap: 8px; border: 1px solid var(--faint); padding: 12px 14px; background: rgba(11, 49, 89, .45) }
+.ladder > .lbl { color: var(--amber) }
+.ladder ol { list-style: none; margin: 0; padding: 0; counter-reset: r; display: grid; gap: 0 }
+.ladder li { counter-increment: r; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; position: relative; padding-bottom: 12px }
+.ladder li::before { content: counter(r); grid-row: 1 / span 2; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); color: var(--ink); font: 500 11px/21px var(--f-mono); text-align: center; background: var(--bg-deep); position: relative; z-index: 1 }
+.ladder li::after { content: ""; position: absolute; left: 12px; top: 24px; bottom: 0; border-left: 1.5px solid var(--faint) }
+.ladder li:last-child { padding-bottom: 0 }
+.ladder li:last-child::after { display: none }
+.ladder li:last-child::before { border-color: var(--amber); color: var(--amber) }
+.ladder b { font-weight: 500; font-size: 15px; color: var(--ink); line-height: 1.35 }
+.ladder span { font-size: 14px; color: var(--muted); line-height: 1.5 }
+.ladder span em { font-style: normal; color: var(--amber) }
+
+.index a { color: inherit; text-decoration: none; display: block }
+.index a:hover { color: var(--ink) }
+.index a:focus-visible { outline-offset: -2px }
+</style>
+
+<main>
+<!-- ═════════ TITLE BLOCK ═════════ -->
+<header class="sheet">
+  <div class="tb">
+    <div class="tb-title">
+      <span class="lbl">Anatomy of algae-sim</span>
+      <h1>The physics</h1>
+      <p>What is actually true inside the vessel: four small equations that every sensor, controller and optimiser later measures.</p>
+    </div>
+    <div class="tb-cells">
+      <div><span class="lbl">Sheet</span><b>1 / 5</b></div>
+      <div><span class="lbl">Rev</span><b>17c8e72</b></div>
+      <div><span class="lbl">Built</span><b>Oct–Nov 26</b></div>
+      <div><span class="lbl">Status</span><b>Not validated</b></div>
+      <div><span class="lbl">Organism</span><b>C. vulgaris</b></div>
+      <div><span class="lbl">Scale</span><b>NTS</b></div>
+    </div>
+  </div>
+  <nav class="index" aria-label="Chapters">
+    <div class="on" aria-current="page"><span>01</span>Physics</div>
+    <div><a href="https://claude.ai/artifact/KQJJLouuqvVG4BP67jPavV"><span>02</span>Reactor &amp; control</a></div>
+    <div><a href="https://claude.ai/artifact/S1JhU6K7V7frN8h9gqdirr"><span>03</span>The device</a></div>
+    <div><a href="https://claude.ai/artifact/WW2uTkGri9Jr97nWgWaZPo"><span>04</span>Pipeline &amp; Azure</a></div>
+    <div><a href="https://claude.ai/artifact/RSzN7FNnqePTg6yiidask5"><span>05</span>AutoLab &amp; audit</a></div>
+  </nav>
+</header>
+
+<!-- ═════════ START HERE ═════════ -->
+<section class="sheet panel" id="start">
+  <div class="ph"><h2>Start here · why a simulated reactor?</h2><span class="lbl">read once</span></div>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>What is AutoLab?</b><span>Software that designs experiments, runs them on lab instruments, and learns from the results which settings work best.</span></li>
+    <li><b>Why not test it on a real lab?</b><span>A bioreactor costs thousands, and one batch of algae takes days. You can't run hundreds of trial experiments to debug software.</span></li>
+    <li><b>So build a fake lab.</b><span>A simulated reactor that AutoLab drives exactly as it would drive a real one, over the same kind of connection.</span></li>
+    <li><b>A fake is only useful if it behaves like the real thing.</b><span>It has to warm up slowly, grow algae at believable speeds, drift in pH and sometimes fail, or AutoLab learns nothing true.</span></li>
+    <li><b>That behaviour is physics and biology.</b><span>Four small equations say how heat, cells, light and acidity change over time. They are this sheet.</span></li>
+    <li><b>And the truth stays hidden.</b><span>AutoLab only ever gets <em>sensor readings</em>, noisy and sometimes missing, like in a real lab. This sheet is what those sensors are measuring.</span></li>
+  </ol></div>
+</section>
+
+<!-- ═════════ FIG 1: GENERAL ARRANGEMENT ═════════ -->
+<section class="sheet panel" aria-label="Fig 1, the reactor">
+  <div class="ph"><h2>Fig 1 · General arrangement</h2><span class="lbl">Flat-panel reactor · edge-on · tap a balloon</span></div>
+  <svg id="rig" viewBox="0 0 640 360" role="img" aria-label="Lamp shining through a 5 cm culture panel on a heater plate, with temperature and pH probes and a CO2 line">
+    <defs>
+      <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9" fill="none" stroke="var(--line)" stroke-width="1.4"/></marker>
+      <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--faint)" stroke-width="1"/></pattern>
+    </defs>
+    <g fill="none" stroke="var(--line)" stroke-width="1.5" stroke-linejoin="round">
+      <!-- bench -->
+      <rect x="24" y="290" width="592" height="12" fill="url(#hatch)"/>
+      <path d="M44 302 v18 M596 302 v18"/>
+      <!-- lamp -->
+      <rect x="60" y="280" width="52" height="10"/>
+      <path d="M86 280 V100"/>
+      <rect x="98" y="72" width="18" height="176" rx="2"/>
+      <!-- heater plate -->
+      <rect x="200" y="266" width="300" height="24"/>
+      <path id="coil" stroke="var(--red)" d="M210 278 l10 -6 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -12 l10 12 l10 -6"/>
+    </g>
+    <g id="leds"></g><g id="rays"></g><g id="layers"></g>
+    <g fill="none" stroke="var(--line)" stroke-width="1.5">
+      <rect x="220" y="64" width="260" height="202"/>
+      <path d="M220 82 H480" stroke="var(--faint)"/>
+      <!-- probes -->
+      <rect x="300" y="34" width="6" height="140" rx="3"/><circle cx="303" cy="178" r="5" stroke="var(--red)"/>
+      <rect x="390" y="34" width="8" height="122" rx="4"/><circle cx="394" cy="160" r="6"/>
+      <!-- CO2 -->
+      <path d="M604 112 H544 V254 H446"/>
+      <rect x="566" y="98" width="34" height="28" rx="3"/>
+    </g>
+    <g fill="none" stroke="var(--line)" stroke-opacity=".7">
+      <circle class="bub" cx="446" cy="250" r="3"/><circle class="bub" cx="458" cy="250" r="2.2" style="animation-delay:1.1s"/><circle class="bub" cx="436" cy="250" r="1.8" style="animation-delay:2.2s"/>
+    </g>
+    <text x="583" y="116" text-anchor="middle">CO₂</text>
+    <text x="303" y="26" text-anchor="middle">T</text><text x="394" y="26" text-anchor="middle">pH</text>
+    <!-- dimension line: light path -->
+    <g stroke="var(--line)" stroke-width="1">
+      <path d="M220 60 V40 M480 60 V40" stroke="var(--faint)"/>
+      <path d="M222 46 H478" marker-start="url(#arw)" marker-end="url(#arw)"/>
+    </g>
+    <rect x="318" y="38" width="64" height="16" fill="var(--bg-deep)"/>
+    <text x="350" y="50" text-anchor="middle" style="fill:var(--ink)">L = 50 mm</text>
+    <!-- per-layer response bars + scale -->
+    <g id="ruler"></g>
+    <text x="212" y="336" text-anchor="end">growth / layer</text>
+    <text x="350" y="356" text-anchor="middle">front · · · · · · · · · · · · · · back</text>
+    <!-- balloons -->
+    <g id="balloons"></g>
+  </svg>
+  <div class="ctl">
+    <label>Heater <output data-o="heat"></output><input type="range" data-k="heat" min="0" max="100" value="45" aria-label="Heater power"></label>
+    <label>Lamp <output data-o="lamp"></output><input type="range" data-k="lamp" min="0" max="400" step="5" value="150" aria-label="Lamp intensity"></label>
+    <label>Density <output data-o="bio"></output><input type="range" data-k="bio" min="0.05" max="2.3" step="0.05" value="0.05" aria-label="Culture density"></label>
+    <label>pH <output data-o="ph"></output><input type="range" data-k="ph" min="5.5" max="9" step="0.1" value="7.5" aria-label="pH"></label>
+  </div>
+  <div class="gauges" aria-live="polite">
+    <div class="gauge"><span class="lbl">f<sub>T</sub> temp</span><b id="g-ft"></b><div class="bar"><i id="b-ft"></i></div></div>
+    <div class="gauge"><span class="lbl">⟨f<sub>I</sub>⟩ light</span><b id="g-fi"></b><div class="bar"><i id="b-fi"></i></div></div>
+    <div class="gauge"><span class="lbl">f<sub>pH</sub></span><b id="g-fp"></b><div class="bar"><i id="b-fp"></i></div></div>
+    <div class="gauge"><span class="lbl">crowding</span><b id="g-cr"></b><div class="bar"><i id="b-cr"></i></div></div>
+    <div class="gauge total"><span class="lbl">Net growth</span><b id="g-net"></b><span class="x">1.92/day × all four − 0.17 loss</span></div>
+  </div>
+  <ol class="read figread">
+    <li><span class="n">A</span><span>The <b>lamp</b> shines from the left. Brighter slider, brighter rays.</span></li>
+    <li><span class="n">B</span><span>The panel is cut into 16 slices. <b>Yellow</b> = light reaching that slice, <b>green</b> = how thick the culture is.</span></li>
+    <li><span class="n">C</span><span>Bars under the bench: how fast cells <b>in each slice</b> can grow. Raise density and the right-hand bars vanish.</span></li>
+    <li><span class="n">D</span><span>The gauges <b>multiply</b> into one growth rate. Any gauge at 0 means no growth at all.</span></li>
+  </ol>
+</section>
+
+<!-- ═════════ DETAIL 0 ═════════ -->
+<section class="sheet panel" id="d0">
+  <div class="ph"><h2>Detail 0 · The tick</h2><span class="lbl">frame for everything</span></div>
+  <p class="take">The world moves in <em>10-second steps</em>: rate × step, add it on. Too big a step and it explodes.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Nature changes continuously.</b><span>Temperature doesn't jump; it glides. A computer can only work out one moment at a time.</span></li>
+    <li><b>The equations give a rate, not an answer.</b><span>They say how fast something is changing <em>right now</em>: "warming 0.01 °C per second".</span></li>
+    <li><b>So take a small step.</b><span>If it's warming 0.01 °C/s, in 10 s it'll be about 0.1 °C warmer. Add that on, then work out the new rate, and repeat.</span></li>
+    <li><b>The catch: the rate changes during the step.</b><span>Short steps, tiny error. Long steps, the error grows, and past a limit it feeds on itself.</span></li>
+    <li><b>How short is short enough?</b><span>Compare with how fast the system reacts. The vessel does most of its warming in about 836 s, so a 10 s step is 80× shorter. The chart shows what happens if you ignore that.</span></li>
+  </ol></div>
+  <div class="split">
+    <svg id="p-euler" viewBox="0 0 320 180" role="img" aria-label="Exact heating curve versus forward Euler steps"></svg>
+    <div class="note">
+      <span class="lbl">How to read it</span>
+      <ol class="read">
+        <li><span class="n">1</span><span>The <b>white line</b> is the exact answer: a vessel heating at full power, from 20 °C towards 40 °C.</span></li>
+        <li><span class="n">2</span><span>Each <b>dot</b> is one step of the simulator: take the current rate, multiply by dt, add it on.</span></li>
+        <li><span class="n">3</span><span><b>Drag dt.</b> Small steps hug the line. Past 1,672 s the dots zigzag further each time.</span></li>
+      </ol>
+      <div class="ctl"><label><span><span class="n">3</span> Step dt <output data-o="dt"></output></span><input type="range" data-k="dt" min="10" max="1900" step="10" value="300" aria-label="Euler step size"></label></div>
+    </div>
+  </div>
+  <div class="shape"><span class="lbl">Why it overshoots</span><p>A step uses the rate at its <b>start</b> and keeps it for the whole step. At 20 °C the vessel is warming fast, so a long step keeps warming fast long after it should have slowed, and lands past 40 °C. Now it's too hot, so the next step cools it hard, past 40 the other way. Once a step is longer than <b>2 × C/K</b>, each miss is bigger than the last.</p></div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Forward Euler, dt 10 s: 80× shorter than the 836 s time constant</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Runge–Kutta / SciPy</p><p><span>needs a dependency; hides the maths</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>dt &gt; 1,672 s, so the config refuses it</p></div>
+  </div>
+  <p class="where"><b>thermal.py</b> max_stable_dt_s · exact_temperature (test oracle) · <b>reactor.py</b> validates dt</p>
+</section>
+<!-- ═════════ DETAIL 1 ═════════ -->
+<section class="sheet panel" id="d1">
+  <div class="ph"><h2>Detail 1 · Heat</h2><span class="lbl">balloon ①</span></div>
+  <p class="take">Heat in is flat; heat lost grows with temperature. <em>Where the lines cross is where it settles.</em></p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Algae grow best around 29 °C. A lab room is about 20 °C.</b><span>So the reactor needs a heater, or the culture grows slowly.</span></li>
+    <li><b>Switch the heater on. Does it get hotter forever?</b><span>No. It levels off. The interesting question is why, and where.</span></li>
+    <li><b>Hot things leak heat to cooler surroundings.</b><span>The bigger the gap, the faster the leak. A fresh mug of tea cools fastest at first (Newton's law of cooling). Here: 5 W for every degree above the room.</span></li>
+    <li><b>So the warmer it gets, the more it leaks.</b><span>Eventually the leak equals the heater's 100 W, and the temperature stops rising. That balance point is the gold dot on the chart.</span></li>
+    <li><b>How fast it gets there depends on two things.</b><span>How much water there is (more water, slower) and how leaky the vessel is. Together they give 836 s to get most of the way.</span></li>
+    <li><b>Why one temperature for the whole vessel?</b><span>It's stirred, so every part is roughly the same. One number is enough to test a thermostat on.</span></li>
+  </ol></div>
+  <div class="split">
+    <svg id="p-heat" viewBox="0 0 320 180" role="img" aria-label="Heater power line crossing heat loss line"></svg>
+    <div class="note">
+      <span class="lbl">How to read it</span>
+      <ol class="read">
+        <li><span class="n">1</span><span><b>Red line:</b> heat the heater puts in. Flat, because a heater gives the same watts at any temperature.</span></li>
+        <li><span class="n">2</span><span><b>White line:</b> heat leaking to the 20 °C room. Each degree warmer leaks 5 W more.</span></li>
+        <li><span class="n">3</span><span><b>Gold dot:</b> in = out, so the temperature stops changing. Drag the heater and watch it slide.</span></li>
+      </ol>
+      <div class="ctl"><label>Heater <output data-o="heat"></output><input type="range" data-k="heat" min="0" max="100" value="45" aria-label="Heater power"></label></div>
+    </div>
+  </div>
+  <div class="eq">C·dT/dt = P·u − K·(T − T<sub>room</sub>)    C 4,180 J/°C · P 100 W · K 5 W/°C</div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>One lumped temperature: a stirred vessel is near uniform</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Spatial / CFD model</p><p><span>huge effort, no gain for control</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>you ask for &lt; 20 °C: there's no cooling</p></div>
+  </div>
+  <p class="where"><b>thermal.py</b> step_temperature · equilibrium_c</p>
+</section>
+<!-- ═════════ DETAIL 2 ═════════ -->
+<section class="sheet panel" id="d2">
+  <div class="ph"><h2>Detail 2 · Growth</h2><span class="lbl">balloon ②</span></div>
+  <p class="take">A top speed of <em>1.92 /day</em>, multiplied by one 0–1 penalty per condition.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>What do we want from the reactor?</b><span>More algae, measured as biomass: grams of dry cells per litre.</span></li>
+    <li><b>Cells grow by splitting.</b><span>More cells means more splitting, so growth is proportional to how many you already have. That's why a young culture grows exponentially.</span></li>
+    <li><b>There's a top speed.</b><span>In perfect conditions <i>C. vulgaris</i> grows about 1.9× its own mass per day. That's measured in published experiments.</span></li>
+    <li><b>Conditions are never perfect.</b><span>Too cold, too dark, too acidic: each slows the cells by some fraction between 0 and 1.</span></li>
+    <li><b>Each fraction comes from the lab.</b><span>Researchers grew algae at many temperatures, light levels and pH values, plotted growth, and fitted a curve. Those are the three curves below.</span></li>
+    <li><b>Cultures can't grow forever.</b><span>Nutrients run out. The crowding term slows growth to a stop at 2.3 g/L.</span></li>
+  </ol></div>
+  <svg id="p-factors" viewBox="0 0 660 170" role="img" aria-label="Temperature, light and pH response curves with the current value marked"></svg>
+  <div class="split">
+    <div class="note">
+      <span class="lbl">How to read it</span>
+      <ol class="read">
+        <li><span class="n">1</span><span>Height is a <b>score from 0 to 1</b>. 1 = perfect conditions, 0 = no growth.</span></li>
+        <li><span class="n">2</span><span>The <b>gold dot</b> is your current slider setting on each curve.</span></li>
+        <li><span class="n">3</span><span>Multiply the three dots (plus crowding) and you get the <b>gauges in Fig 1</b>.</span></li>
+      </ol>
+    </div>
+    <div class="shape"><span class="lbl">Why these shapes</span>
+      <p><b>Temperature:</b> enzymes speed up as it warms, then proteins start to fall apart, so a slow climb and a steep crash past 29 °C.</p>
+      <p><b>Light:</b> more light, more photosynthesis, until the machinery is full (142). Beyond that, slight damage.</p>
+      <p><b>pH:</b> enzymes only work in a narrow acidity window, best at 7.5.</p>
+    </div>
+  </div>
+  <div class="shape"><span class="lbl">Why multiply instead of add</span><p>If any one condition is fatal, growth must be zero. Bright light can't rescue a culture at 2 °C. Multiplying does that: anything × 0 = 0. Adding would give a frozen culture a decent score.</p></div>
+  <div class="eq">dX/dt = μ<sub>max</sub> · f<sub>T</sub> · ⟨f<sub>I</sub>⟩ · f<sub>pH</sub> · X · (1 − X/2.3) − 0.007·X</div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>Cardinal curves (Rosso) for T and pH; light with gentle photoinhibition</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Arrhenius, Steele curve</p><p><span>never collapse with heat; too harsh in bright light (0.46 at 400)</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>factors interact: multiplying assumes they don't</p></div>
+  </div>
+  <p class="where"><b>growth.py</b> temperature_factor · light_factor · net_rate_per_h · sources in <b>docs/model.md</b></p>
+</section>
+<!-- ═════════ DETAIL 3 ═════════ -->
+<section class="sheet panel" id="d3">
+  <div class="ph"><h2>Detail 3 · Self-shading</h2><span class="lbl">balloon ③</span></div>
+  <p class="take">Cells shade the cells behind them. <em>At 0.5 g/L the back wall is dark.</em></p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>Light is the algae's fuel.</b><span>Photosynthesis turns light and CO₂ into new cells. No light, no growth.</span></li>
+    <li><b>Light comes in one side.</b><span>To reach cells at the back of the panel, it has to pass through all the cells in front.</span></li>
+    <li><b>Every cell absorbs some.</b><span>So front cells get plenty, and back cells get the leftovers.</span></li>
+    <li><b>More cells, less gets through.</b><span>A thick culture is dark inside, like murky pond water.</span></li>
+    <li><b>The first version ignored this.</b><span>Every cell got the full lamp. Checked against a real experiment, it grew 2–5× too fast: 0 of 12 runs passed.</span></li>
+    <li><b>So slice the panel up.</b><span>Cut the 5 cm into 16 thin slices, work out the light in each, and average how fast each slice grows. The chart shows the light in those slices.</span></li>
+  </ol></div>
+  <div class="split">
+    <svg id="p-shade" viewBox="0 0 320 180" role="img" aria-label="Light remaining across the 5 cm light path for several densities"></svg>
+    <div class="note">
+      <span class="lbl">How to read it</span>
+      <ol class="read">
+        <li><span class="n">1</span><span>Left to right is <b>depth</b> into the culture, from the lamp side to the back wall 5 cm away.</span></li>
+        <li><span class="n">2</span><span><b>Faint lines</b> are other densities. Thicker culture, steeper fall.</span></li>
+        <li><span class="n">3</span><span><b>Gold</b> is your density; the dot is what reaches the back wall.</span></li>
+      </ol>
+      <div class="ctl"><label>Density <output data-o="bio"></output><input type="range" data-k="bio" min="0.05" max="2.3" step="0.05" value="0.05" aria-label="Culture density"></label></div>
+    </div>
+  </div>
+  <div class="shape"><span class="lbl">Why it curves like that</span><p>Think of stacked sunglasses. If each lens lets half through: 50 %, 25 %, 12.5 %… Every millimetre of culture takes the <b>same fraction</b> of what's left, so light falls fast, then trails off. Twice the cells per millimetre means twice the fraction taken each millimetre.</p>
+  <p><b>Why it matters:</b> once the back half is dark, adding more cells adds little growth, so the culture slows itself down. That's what the real experiment showed. With shading, 9 of 12 runs pass instead of 0.</p></div>
+  <div class="eq">I(z) = I<sub>0</sub> · e<sup>−k·X·z</sup>    k = 0.228 m²/g (measured) · growth averaged over 16 slices</div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>16 slices; average each slice's growth, not the light</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>No shading (the original)</p><p><span>failed validation: 0 of 12 runs</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>you move L: 2 cm passes 3/12, 5 cm 9/12, 13 cm 0/12</p></div>
+  </div>
+  <p class="where"><b>growth.py</b> shaded_light_factor · SHADING_LAYERS = 16 · commit <b>b11c8cc</b></p>
+</section>
+<!-- ═════════ DETAIL 4 ═════════ -->
+<section class="sheet panel" id="d4">
+  <div class="ph"><h2>Detail 4 · pH and CO₂</h2><span class="lbl">balloon ④</span></div>
+  <p class="take">A tug of war. Algae push pH <em>up</em>, CO₂ pushes it <em>down</em>, the air pulls it to <em>8.6</em>.</p>
+  <div class="ladder"><span class="lbl">From the ground up</span>
+  <ol>
+    <li><b>pH measures acidity.</b><span>7 is neutral, lower is more acidic. <i>C. vulgaris</i> grows best near 7.5.</span></li>
+    <li><b>Growing algae eat CO₂ out of the water.</b><span>Dissolved CO₂ is carbonic acid. Less of it means less acid, so pH climbs.</span></li>
+    <li><b>Left alone, the culture drifts too alkaline.</b><span>Past pH 9 it stops growing, so pH has to be held.</span></li>
+    <li><b>Fix: bubble in CO₂ when pH rises.</b><span>It dissolves back into acid and pulls pH down. That valve is the device's only way to move pH.</span></li>
+    <li><b>But the water also swaps CO₂ with the air.</b><span>Left to itself it settles at pH 8.6. Hold it lower, and CO₂ keeps escaping and must be replaced.</span></li>
+    <li><b>So holding pH costs gas.</b><span>Lower setpoints cost more. That's a real trade-off AutoLab has to weigh against growth.</span></li>
+  </ol></div>
+  <svg id="p-ph" viewBox="0 0 660 190" role="img" aria-label="pH scale with three forces, and CO2 used at three setpoints"></svg>
+  <div>
+    <div class="note">
+      <span class="lbl">How to read it</span>
+      <ol class="read">
+        <li><span class="n">1</span><span><b>Gold dot:</b> the pH now. Drag the pH slider in Fig 1 to move it.</span></li>
+        <li><span class="n">2</span><span><b>Green:</b> growing algae pull carbon out of the water, so pH rises.</span></li>
+        <li><span class="n">3</span><span><b>Red:</b> the CO₂ valve makes carbonic acid, so pH falls. It's the only push the device has.</span></li>
+        <li><span class="n">4</span><span><b>Bars:</b> CO₂ needed to hold each setpoint for a 36 h batch.</span></li>
+      </ol>
+    </div>
+  </div>
+  <div class="eq">dpH/dt = (8.6 − pH)/τ + β·(CO₂ fixed − CO₂ dosed)/V</div>
+  <div class="cr">
+    <div class="ok"><span class="lbl">Chose</span><p>One buffer number β: direction and cost right, 3 parameters</p></div>
+    <div class="no"><span class="lbl">Rejected</span><p>Full carbonate chemistry</p><p><span>right for prediction, overkill for control</span></p></div>
+    <div class="bk"><span class="lbl">Breaks if</span><p>setpoint &gt; 8.6 on a young culture: no base dosing, drifts low</p></div>
+  </div>
+  <p class="where"><b>carbon.py</b> step_ph · ph_factor · added 11 Nov for AutoLab contract v2</p>
+</section>
+<!-- ═════════ REVISIONS ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Revision history</h2><span class="lbl">git log, physics only</span></div>
+  <div class="tlw"><div class="tl">
+    <div><time>17 Oct</time>thermal_sim.py: heater + bucket</div>
+    <div><time>8 Nov</time>Growth model, sensors; becomes AutoLab's reactor</div>
+    <div><time>11 Nov</time>pH/CO₂; every value from C. vulgaris papers</div>
+    <div class="bad"><time>14 Nov</time>Real-data check: 0 / 12 pass</div>
+    <div><time>14 Nov</time>Self-shading added: 9 / 12</div>
+    <div class="bad"><time>16 Nov</time>Audit: a constant rate passes 11 / 12</div>
+  </div></div>
+</section>
+
+<!-- ═════════ REDLINES ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Redlines · known defects</h2><span class="lbl">say these before they're asked</span></div>
+  <div class="red">
+    <div data-n="1"><b>Temperature ranked backwards</b>Real strain best at 18–20 °C; model prefers 25–30 °C (ρ = −0.77).</div>
+    <div data-n="2"><b>Light curve mixes two studies</b>I<sub>k</sub> 23.5 from a μ<sub>max</sub> 0.94 fit; ours is 1.92. Consistent value: 48. Hand-fix 3.</div>
+    <div data-n="3"><b>The pass test is weak</b>A constant rate with no biology beats the model.</div>
+    <div data-n="4"><b>Not modelled</b>Nitrogen, dissolved oxygen, mixing.</div>
+  </div>
+</section>
+
+<!-- ═════════ QUIZ ═════════ -->
+<section class="sheet panel">
+  <div class="ph"><h2>Teach-back</h2><span class="lbl">tap a card to flip</span></div>
+  <div class="cards">
+    <button class="card" aria-pressed="false"><span class="lbl">Q1 · heat</span><span class="q">Why can't the vessel pass 40 °C?</span><span class="a">At balance 100 W = 5 W/°C × (T − 20), so T = 40. Needs a bigger heater or less heat loss.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q2 · tick</span><span class="q">What happens at dt = 2,000 s?</span><span class="a">Above the 1,672 s Euler limit: each step overshoots more and it oscillates without bound. Config refuses it.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q3 · shading</span><span class="q">Why average the response, not the light?</span><span class="a">The curve bends. Front cells saturate, back cells starve; averaging light first overstates growth.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q4 · pH</span><span class="q">Why does pH 6.5 cost more CO₂ than 8.5?</span><span class="a">Below 8.6, CO₂ escapes to air and must be replaced: about 19 g vs 1.6 g over 36 h.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q5 · evidence</span><span class="q">9 of 12 passed. Why isn't that convincing?</span><span class="a">A constant rate passes 11/12, the band is wide, and 5 cm was picked while fixing the failure on the same data.</span></button>
+    <button class="card" aria-pressed="false"><span class="lbl">Q6 · bridge</span><span class="q">Why do controllers never see the true state?</span><span class="a">Real controllers see noisy, missing readings. If ours read the truth, tests would prove nothing. Chapter 2.</span></button>
+  </div>
+</section>
+
+<p class="where">Every number on this sheet comes from a JS copy of the defaults in growth.py, thermal.py and carbon.py at <a href="https://github.com/stev004/algae-sim">17c8e72</a>. Literature-typical values; not a validated prediction. Next sheet: 02 · reactor &amp; control.</p>
+</main>
+
+<script>
+// ── model: JS copy of algae_sim defaults (commit 17c8e72) ──
+const P = { muMax: .08, tMin: 2.2, tOpt: 28.9, tMax: 42.8, iOpt: 142, iK: 23.5, xMax: 2.3, basal: .007, k: .228, L: .05, phMin: 3, phOpt: 7.5, phMax: 9, C: 4180, Pw: 100, K: 5, room: 20 };
+const N = 16;
+const fT = t => { if (t <= P.tMin || t >= P.tMax) return 0; const n = (t - P.tMax) * (t - P.tMin) ** 2, d = (P.tOpt - P.tMin) * ((P.tOpt - P.tMin) * (t - P.tOpt) - (P.tOpt - P.tMax) * (P.tOpt + P.tMin - 2 * t)); return Math.max(0, n / d); };
+const fI = i => i <= 0 ? 0 : i / (i + P.iK * (i / P.iOpt - 1) ** 2);
+const fPh = ph => { if (ph <= P.phMin || ph >= P.phMax) return 0; const lo = ph - P.phMin, hi = ph - P.phMax; return lo * hi / (lo * hi - (ph - P.phOpt) ** 2); };
+const frac = (x, z) => Math.exp(-P.k * x * 1000 * P.L * z);   // light left at fraction z of the path
+
+const S = { heat: 45, lamp: 150, bio: .05, ph: 7.5, dt: 300 };
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (parent) parent.append(e); return e; };
+const txt = (s, a, parent) => { const e = el("text", a, parent); e.textContent = s; return e; };
+
+// ── tiny plotting helper: axes + scales in a viewBox region ──
+function axes(svg, o) {
+  const g = el("g", {}, svg), L = o.x0 ?? 34, T = o.y0 ?? 24, W = o.w ?? 276, H = o.h ?? 126;
+  const sx = v => L + (v - o.xmin) / (o.xmax - o.xmin) * W, sy = v => T + H - (v - o.ymin) / (o.ymax - o.ymin) * H;
+  for (const v of o.xt) { el("line", { x1: sx(v), y1: T, x2: sx(v), y2: T + H, stroke: "var(--grid-major)" }, g); txt(v, { x: sx(v), y: T + H + 13, "text-anchor": "middle" }, g); }
+  for (const v of o.yt) { el("line", { x1: L, y1: sy(v), x2: L + W, y2: sy(v), stroke: "var(--grid-major)" }, g); txt(v, { x: L - 5, y: sy(v) + 3, "text-anchor": "end" }, g); }
+  el("path", { d: `M${L} ${T} V${T + H} H${L + W}`, fill: "none", stroke: "var(--line)", "stroke-width": 1.2 }, g);
+  if (o.xl) txt(o.xl, { x: L + W, y: T + H + 26, "text-anchor": "end" }, g);
+  if (o.yl) txt(o.yl, { x: L, y: T - 12 + (o.ylOff ?? 0), "text-anchor": "start", style: "fill:var(--ink)" }, g);
+  const clip = "c" + Math.random().toString(36).slice(2);
+  el("rect", { x: L, y: T, width: W, height: H }, el("clipPath", { id: clip }, g));
+  return { g, sx, sy, clip, L, T, W, H };
+}
+const mark = (parent, n, x, y) => { const g = el("g", {}, parent); el("circle", { cx: x, cy: y, r: 8, fill: "var(--bg-deep)", stroke: "var(--amber)", "stroke-width": 1.4 }, g); txt(n, { x, y: y + 3.5, "text-anchor": "middle", style: "fill:var(--amber);font-size:10px;font-weight:500" }, g); };
+const clampY = (a, y) => Math.min(Math.max(y, a.T + 9), a.T + a.H - 9);
+const pathOf = (pts, sx, sy) => pts.map((p, i) => (i ? "L" : "M") + sx(p[0]).toFixed(1) + " " + sy(p[1]).toFixed(1)).join("");
+
+// ── Fig 1 static parts ──
+const rig = document.getElementById("rig");
+const strips = [], lights = [], bars = [], leds = [], rays = [];
+const LW = 260 / N;
+for (let i = 0; i < N; i++) {
+  const x = 220 + i * LW;
+  strips.push(el("rect", { x, y: 82, width: LW + .4, height: 184, fill: "var(--green)" }, rig.querySelector("#layers")));
+  lights.push(el("rect", { x, y: 82, width: LW + .4, height: 184, fill: "var(--amber)" }, rig.querySelector("#layers")));
+  bars.push(el("rect", { x: x + 2, width: LW - 4, fill: "var(--line)" }, rig.querySelector("#ruler")));
+}
+el("line", { x1: 220, y1: 340, x2: 480, y2: 340, stroke: "var(--line)" }, rig.querySelector("#ruler"));
+for (let i = 0; i <= N; i++) el("line", { x1: 220 + i * LW, y1: 340, x2: 220 + i * LW, y2: i % 4 ? 344 : 348, stroke: "var(--line)" }, rig.querySelector("#ruler"));
+for (let j = 0; j < 8; j++) leds.push(el("circle", { cx: 107, cy: 90 + j * 20, r: 3.5, fill: "var(--amber)" }, rig.querySelector("#leds")));
+for (let j = 0; j < 7; j++) rays.push(el("line", { x1: 120, y1: 100 + j * 22, x2: 216, y2: 100 + j * 22, stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "5 5" }, rig.querySelector("#rays")));
+// balloons: [n, cx, cy, leader-to-x, leader-to-y, target]
+[[1, 560, 300, 470, 282, "d1"], [2, 520, 200, 470, 190, "d2"], [3, 160, 40, 222, 46, "d3"], [4, 616, 160, 600, 126, "d4"]].forEach(([n, cx, cy, tx, ty, id]) => {
+  const a = el("a", { href: "#" + id }, rig.querySelector("#balloons"));
+  el("line", { x1: cx, y1: cy, x2: tx, y2: ty, stroke: "var(--amber)", "stroke-width": 1 }, a);
+  el("circle", { cx: tx, cy: ty, r: 2.2, fill: "var(--amber)" }, a);
+  el("circle", { cx, cy, r: 12, fill: "var(--bg-deep)", stroke: "var(--amber)", "stroke-width": 1.5 }, a);
+  txt(n, { x: cx, y: cy + 4, "text-anchor": "middle", style: "fill:var(--amber);font-size:12px;font-weight:500" }, a);
+});
+
+[["A", 107, 58], ["B", 236, 98], ["C", 496, 330]].forEach(([n, x, y]) => mark(rig, n, x, y));
+
+// ── renderers ──
+const f2 = v => v.toFixed(2);
+function drawRig() {
+  const u = S.heat / 100, x = S.bio;
+  let sum = 0;
+  for (let i = 0; i < N; i++) {
+    const I = S.lamp * frac(x, (i + .5) / N), r = fI(I); sum += r;
+    strips[i].setAttribute("opacity", (.06 + .5 * x / P.xMax).toFixed(3));
+    lights[i].setAttribute("opacity", (.6 * I / 400).toFixed(3));
+    bars[i].setAttribute("y", 340 - 22 * r); bars[i].setAttribute("height", 22 * r);
+  }
+  leds.forEach(c => c.setAttribute("opacity", (.15 + .85 * S.lamp / 400).toFixed(2)));
+  rays.forEach(r => r.setAttribute("opacity", (.9 * S.lamp / 400).toFixed(2)));
+  document.getElementById("coil").setAttribute("stroke-opacity", (.2 + .8 * u).toFixed(2));
+  const T = P.room + P.Pw * u / P.K, ft = fT(T), fi = sum / N, fp = fPh(S.ph), cr = 1 - x / P.xMax;
+  const net = (P.muMax * ft * fi * fp * cr - P.basal) * 24;
+  [["ft", ft], ["fi", fi], ["fp", fp], ["cr", cr]].forEach(([k, v]) => { document.getElementById("g-" + k).textContent = f2(v); document.getElementById("b-" + k).style.width = (v * 100).toFixed(1) + "%"; });
+  document.getElementById("g-net").textContent = net.toFixed(2) + " /day";
+  return T;
+}
+
+function drawEuler() {
+  const svg = document.getElementById("p-euler"); svg.replaceChildren();
+  const a = axes(svg, { xmin: 0, xmax: 3, ymin: 10, ymax: 60, xt: [0, 1, 2, 3], yt: [20, 30, 40, 50], xl: "hours", yl: "°C" });
+  const tau = P.C / P.K, exact = [];
+  for (let t = 0; t <= 3; t += .02) exact.push([t, 40 - 20 * Math.exp(-t * 3600 / tau)]);
+  el("path", { d: pathOf(exact, a.sx, a.sy), fill: "none", stroke: "var(--line)", "stroke-width": 1.6 }, a.g);
+  const dt = S.dt, pts = []; let T = 20;
+  for (let t = 0; t <= 3 * 3600 + 1; t += dt) { pts.push([t / 3600, T]); T = T + dt * (P.Pw - P.K * (T - P.room)) / P.C; }
+  const bad = dt > 2 * tau, col = bad ? "var(--red)" : "var(--amber)";
+  const stair = []; pts.forEach((p, i) => { if (i) stair.push([p[0], pts[i - 1][1]]); stair.push(p); });
+  const cg = el("g", { "clip-path": `url(#${a.clip})` }, a.g);
+  el("path", { d: pathOf(stair, a.sx, a.sy), fill: "none", stroke: col, "stroke-width": 1, "stroke-dasharray": "3 3" }, cg);
+  pts.forEach(p => el("circle", { cx: a.sx(p[0]), cy: a.sy(p[1]), r: 2.4, fill: col }, cg));
+  mark(a.g, 1, a.sx(2.4), a.sy(40) - 13);
+  if (pts[1]) mark(a.g, 2, a.sx(pts[1][0]) + 12, clampY(a, a.sy(pts[1][1]) + 12));
+  txt(bad ? "UNSTABLE" : "stable", { x: a.L + a.W - 4, y: a.T + 12, "text-anchor": "end", style: `fill:${col};font-weight:500` }, a.g);
+}
+
+function drawHeat() {
+  const svg = document.getElementById("p-heat"); svg.replaceChildren();
+  const a = axes(svg, { xmin: 15, xmax: 45, ymin: 0, ymax: 130, xt: [20, 30, 40], yt: [0, 50, 100], xl: "vessel °C", yl: "watts" });
+  const u = S.heat / 100, Teq = P.room + P.Pw * u / P.K;
+  el("path", { d: pathOf([[15, P.Pw * u], [45, P.Pw * u]], a.sx, a.sy), stroke: "var(--red)", "stroke-width": 2 }, a.g);
+  el("path", { d: pathOf([[20, 0], [45, 125]], a.sx, a.sy), stroke: "var(--line)", "stroke-width": 2 }, a.g);
+  txt("heater in", { x: a.sx(16), y: a.sy(P.Pw * u) - 5, style: "fill:var(--red)" }, a.g);
+  txt("lost to room", { x: a.sx(39), y: a.sy(116), "text-anchor": "end", style: "fill:var(--line)" }, a.g);
+  el("path", { d: `M${a.sx(Teq)} ${a.sy(P.Pw * u)} V${a.T + a.H}`, stroke: "var(--amber)", "stroke-dasharray": "3 3" }, a.g);
+  el("circle", { cx: a.sx(Teq), cy: a.sy(P.Pw * u), r: 4.5, fill: "var(--amber)" }, a.g);
+  mark(a.g, 1, a.sx(17.5), clampY(a, a.sy(P.Pw * u) - 18));
+  mark(a.g, 2, a.sx(43), a.sy(115) + 14);
+  mark(a.g, 3, a.sx(Teq) - 14, clampY(a, a.sy(P.Pw * u) - 14));
+  txt(Teq.toFixed(1) + " °C", { x: a.sx(Teq) + 7, y: a.sy(P.Pw * u) + 14, style: "fill:var(--amber);font-weight:500;font-size:11px" }, a.g);
+}
+
+function drawFactors(T) {
+  const svg = document.getElementById("p-factors"); svg.replaceChildren();
+  const panels = [
+    { f: fT, xmin: 0, xmax: 45, xt: [0, 15, 30, 45], xl: "°C", now: T, name: "f_T  temperature", peak: "28.9 °C" },
+    { f: fI, xmin: 0, xmax: 400, xt: [0, 200, 400], xl: "µmol/m²/s at surface", now: S.lamp, name: "f_I  light", peak: "142" },
+    { f: fPh, xmin: 3, xmax: 9, xt: [3, 5, 7, 9], xl: "pH", now: S.ph, name: "f_pH", peak: "7.5" }];
+  panels.forEach((p, k) => {
+    const a = axes(svg, { x0: 30 + k * 220, y0: 34, w: 180, h: 96, xmin: p.xmin, xmax: p.xmax, ymin: 0, ymax: 1, xt: p.xt, yt: [0, 1], xl: p.xl, yl: p.name });
+    const pts = []; for (let i = 0; i <= 120; i++) { const x = p.xmin + (p.xmax - p.xmin) * i / 120; pts.push([x, p.f(x)]); }
+    el("path", { d: pathOf(pts, a.sx, a.sy) + `L${a.sx(p.xmax)} ${a.sy(0)} L${a.sx(p.xmin)} ${a.sy(0)}Z`, fill: "var(--faint)", "fill-opacity": .35, stroke: "none" }, a.g);
+    el("path", { d: pathOf(pts, a.sx, a.sy), fill: "none", stroke: "var(--line)", "stroke-width": 1.6 }, a.g);
+    const v = p.f(p.now);
+    el("path", { d: `M${a.sx(p.now)} ${a.T + a.H} V${a.sy(v)}`, stroke: "var(--amber)", "stroke-dasharray": "3 3" }, a.g);
+    el("circle", { cx: a.sx(p.now), cy: a.sy(v), r: 4.5, fill: "var(--amber)" }, a.g);
+    if (k === 0) { mark(a.g, 1, a.L + 12, a.sy(1) + 14); mark(a.g, 2, a.sx(p.now) - 14, clampY(a, a.sy(v) + 16)); }
+    txt(f2(v), { x: a.sx(p.now) + (p.now > (p.xmin + p.xmax) / 2 ? -8 : 8), y: a.sy(v) - 7, "text-anchor": p.now > (p.xmin + p.xmax) / 2 ? "end" : "start", style: "fill:var(--amber);font-weight:500;font-size:11px" }, a.g);
+  });
+}
+
+function drawShade() {
+  const svg = document.getElementById("p-shade"); svg.replaceChildren();
+  const a = axes(svg, { xmin: 0, xmax: 5, ymin: 0, ymax: 100, xt: [0, 1, 2, 3, 4, 5], yt: [0, 50, 100], xl: "depth into culture, cm", yl: "% of lamp light left" });
+  const curve = x => { const pts = []; for (let i = 0; i <= 60; i++) pts.push([5 * i / 60, 100 * frac(x, i / 60)]); return pts; };
+  [.1, .25, .5, 1, 2].forEach(x => { el("path", { d: pathOf(curve(x), a.sx, a.sy), fill: "none", stroke: "var(--faint)" }, a.g); });
+  const c = curve(S.bio);
+  el("path", { d: pathOf(c, a.sx, a.sy) + `L${a.sx(5)} ${a.sy(0)} L${a.sx(0)} ${a.sy(0)}Z`, fill: "var(--amber)", "fill-opacity": .18 }, a.g);
+  el("path", { d: pathOf(c, a.sx, a.sy), fill: "none", stroke: "var(--amber)", "stroke-width": 2 }, a.g);
+  const back = S.lamp * frac(S.bio, 1);
+  el("circle", { cx: a.sx(5), cy: a.sy(100 * frac(S.bio, 1)), r: 4, fill: "var(--amber)" }, a.g);
+  const by = a.sy(100 * frac(S.bio, 1));
+  txt(`back wall ${back < 1 ? back.toFixed(1) : Math.round(back)} µmol`, { x: a.sx(5) - 6, y: frac(S.bio, 1) > .5 ? by + 16 : by - 8, "text-anchor": "end", style: "fill:var(--amber);font-weight:500;font-size:11px" }, a.g);
+  mark(a.g, 1, a.sx(4.5), a.T + a.H - 12);
+  mark(a.g, 2, a.sx(.8) + 10, a.sy(100 * frac(1, .16)) + 6);
+  mark(a.g, 3, a.sx(5) - 16, clampY(a, by));
+  txt(`${S.bio.toFixed(2)} g/L`, { x: a.sx(.15), y: a.sy(100 * frac(S.bio, .03)) - 6, style: "fill:var(--amber)" }, a.g);
+}
+
+function drawPh() {
+  const svg = document.getElementById("p-ph"); svg.replaceChildren();
+  // pH scale on the left 0..400
+  const x0 = 20, x1 = 400, sx = v => x0 + (v - 5.5) / 3.5 * (x1 - x0), y = 96;
+  txt("pH", { x: x0, y: 18, style: "fill:var(--ink)" }, svg);
+  el("line", { x1: x0, y1: y, x2: x1, y2: y, stroke: "var(--line)", "stroke-width": 1.5 }, svg);
+  for (let v = 5.5; v <= 9.001; v += .5) { el("line", { x1: sx(v), y1: y, x2: sx(v), y2: y + 6, stroke: "var(--line)" }, svg); txt(v.toFixed(1), { x: sx(v), y: y + 19, "text-anchor": "middle" }, svg); }
+  // air equilibrium
+  el("path", { d: `M${sx(8.6)} ${y - 58} V${y + 26}`, stroke: "var(--line)", "stroke-dasharray": "2 3" }, svg);
+  txt("air 8.6", { x: sx(8.6), y: y + 38, "text-anchor": "middle", style: "fill:var(--ink)" }, svg);
+  const arrow = (fx, tx, yy, col, label) => {
+    el("path", { d: `M${fx} ${yy} H${tx}`, stroke: col, "stroke-width": 3, "marker-end": "url(#arwph)" }, svg);
+    txt(label, { x: (fx + tx) / 2, y: yy - 7, "text-anchor": "middle", style: `fill:${col}` }, svg);
+  };
+  const defs = el("defs", {}, svg);
+  ["amber", "red", "green", "line"].forEach(c => { const m = el("marker", { id: "arw-" + c, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 4, markerHeight: 4, orient: "auto" }, defs); el("path", { d: "M0 0 L10 5 L0 10Z", fill: `var(--${c})` }, m); });
+  const now = sx(S.ph);
+  el("path", { d: `M${now} ${y - 50} H${now + 70}`, stroke: "var(--green)", "stroke-width": 3, "marker-end": "url(#arw-green)" }, svg);
+  txt("algae fix carbon ↑", { x: now + 4, y: y - 56, style: "fill:var(--green)" }, svg);
+  el("path", { d: `M${now} ${y - 26} H${now - 70}`, stroke: "var(--red)", "stroke-width": 3, "marker-end": "url(#arw-red)" }, svg);
+  txt("↓ CO₂ dosed", { x: now - 4, y: y - 32, "text-anchor": "end", style: "fill:var(--red)" }, svg);
+  el("circle", { cx: now, cy: y, r: 6, fill: "var(--amber)" }, svg);
+  txt("now " + S.ph.toFixed(1), { x: now, y: y + 52, "text-anchor": "middle", style: "fill:var(--amber);font-weight:500" }, svg);
+  mark(svg, 1, now + 16, y + 16);
+  mark(svg, 2, now + 40, y - 38);
+  mark(svg, 3, now - 40, y - 13);
+  // CO2 cost bars on the right
+  mark(svg, 4, 436, 49);
+  const bx = 450, bw = 190, data = [[6.5, 19], [7.8, 8], [8.5, 1.6]];
+  txt("CO₂ used over 36 h", { x: bx, y: 18, style: "fill:var(--ink)" }, svg);
+  data.forEach(([ph, g], i) => {
+    const yy = 40 + i * 42, w = g / 20 * bw;
+    el("rect", { x: bx + 34, y: yy, width: w, height: 18, fill: "none", stroke: "var(--line)" }, svg);
+    el("rect", { x: bx + 34, y: yy, width: w, height: 18, fill: "url(#hatch)" }, svg);
+    txt("pH " + ph, { x: bx, y: yy + 13 }, svg);
+    txt(g + " g", { x: bx + 40 + w, y: yy + 13, style: "fill:var(--ink)" }, svg);
+  });
+  txt("lower setpoint → CO₂ escapes faster", { x: bx, y: 178 }, svg);
+}
+
+function render() {
+  document.querySelectorAll("[data-k]").forEach(i => { if (+i.value !== S[i.dataset.k]) i.value = S[i.dataset.k]; });
+  const T = drawRig();
+  const out = { heat: `${Math.round(S.heat)} % → ${T.toFixed(1)} °C`, lamp: `${S.lamp} µmol`, bio: `${S.bio.toFixed(2)} g/L`, ph: S.ph.toFixed(1), dt: `${S.dt} s` };
+  document.querySelectorAll("[data-o]").forEach(o => o.textContent = out[o.dataset.o]);
+  drawEuler(); drawHeat(); drawFactors(T); drawShade(); drawPh();
+}
+document.querySelectorAll("[data-k]").forEach(i => i.addEventListener("input", () => { S[i.dataset.k] = +i.value; render(); }));
+document.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") === "true" ? "false" : "true")));
+render();
+</script>

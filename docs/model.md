@@ -24,7 +24,7 @@ C = 4180 J/K (about 1 L of water), P = 100 W heater, K = 5 W/K loss to a 20 °C 
 - **Loss**: 0.007 /h maintenance, plus 0.05 /h per °C above 42.8 °C (heat stress, illustrative). The heater can't reach 42.8 °C, so heat stress only matters in tests.
 - μmax = 0.08 /h (about 1.9 per day), starting biomass 0.05 g/L, batch length 36 h.
 
-There's no nutrient, dissolved-oxygen or mixing model. The light path is a single fixed depth (5 cm), not a vessel geometry.
+Nutrient limitation is optional and off by default (see "Nutrients" below); there's no dissolved-oxygen or mixing model. The light path is a single fixed depth (5 cm), not a vessel geometry.
 
 ## pH and CO₂ (`carbon.py`)
 

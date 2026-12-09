@@ -130,6 +130,7 @@ The injected faults in the demo config:
 | `algae_sim/reactor.py` | One step: sense → decide → actuate → physics; telemetry, energy, safe state, fault injection |
 | `algae_sim/records.py` | `run.json` and `telemetry.jsonl`, the instrument-capture format |
 | `algae_sim/device/` | Device firmware (`core.py`: reactor bank, limits, idempotent commands, device clock) and the HTTP device service (`service.py`) |
+| `algae_sim/nutrients.py` | Nitrogen and phosphorus limitation (Droop cell quotas), off by default; illustrative, not validated |
 | `algae_sim/plate/` | A 96-well plate as a simulated instrument: wells' true contents, pipetting with error (commanded vs delivered), evaporation and the edge effect, growth in an incubator, a vertical-read OD750 plate reader (`scripts/plate_demo.py`) |
 | `algae_sim/sila/` | SiLA 2 front door (optional extra): Feature definitions in `features/`, code generated from them in `generated/` (`scripts/generate_sila.sh`), implementations in `server.py` |
 | `algae_sim/pipeline/` | Data pipeline: parse/validate, raw + clean stores, ingest endpoint, uploader, per-hold analysis |
@@ -146,5 +147,6 @@ The injected faults in the demo config:
 4. ✅ The reactor as its own device process: an HTTP device service with persisted state; AutoLab survives a crash mid-culture and resumes the hold.
 5. ✅ Data pipeline: capture → move → parse → store → analyse, locally and on Azure (Blob Storage + Data Explorer, £0 on the free tier); the cloud report matches the local one for all 45 holds ([details](docs/data-pipeline.md)).
 6. ✅ SiLA 2 server for the reactor bank over TLS, alongside the HTTP API on the same device ([details](docs/architecture.md#sila-2-front-door-roadmap-item-6)).
+7. ⏳ Microplate medium screen with a simulated liquid handler ([plan](docs/plans/liquid-handling.md)): nutrient model (illustrative; its [pre-registered check](docs/validation-nutrients.md) fails the nitrogen response) and the simulated plate are done; the PyLabRobot robot is next.
 
 The code was written by AI coding agents under my direction; I designed the system, set the requirements, and reviewed and tested every change. Working agreement for contributors and AI assistants: [AGENTS.md](AGENTS.md).
