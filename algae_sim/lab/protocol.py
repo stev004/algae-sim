@@ -69,6 +69,9 @@ class DeckSetup:
     96-well plate. ``min_volume_ul`` is the smallest volume the method allows
     (illustrative): below about 1 uL an air-displacement pipette's error grows
     fast, and real methods switch to smaller tips or a pre-dilution instead.
+    ``tip_max_volume_ul`` is the tip's rated 300 uL; PyLabRobot's tip object says
+    400 uL, its physical capacity including the air gap, which a method shouldn't
+    fill with liquid.
     """
 
     sources: tuple[Source, ...]

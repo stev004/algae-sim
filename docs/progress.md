@@ -15,8 +15,9 @@
   - slice 1 (nutrients) done;
   - the AutoLab spike is done: culture contract, plus the resource-metrics change now in AutoLab `0d11840`;
   - slice 2 (`algae_sim/plate/`, `scripts/plate_demo.py`) done;
-  - **slice 3, the PyLabRobot robot, is next.**
-- **Checks:** `uv run pytest` (224 passed on `main`) and `uv run ruff check .`. `scripts/check_reproduction.py --runs 1` reproduces all 72 committed benchmark rows. Fresh environments need `uv sync --all-extras` first.
+  - slice 3 (`algae_sim/lab/`, `scripts/lab_demo.py`) built on branch `lab-robot`, not yet pushed or merged;
+  - **slice 4, AutoLab drives the screen, is next.**
+- **Checks:** `uv run pytest` (224 passed on `main`; 242 on `lab-robot`) and `uv run ruff check .`. `scripts/check_reproduction.py --runs 1` reproduces all 72 committed benchmark rows. Fresh environments need `uv sync --all-extras` first.
 
 **Azure resources, all Steven's:**
 - resource group `rg-algae-sim-pipeline` (UK South) on a free-trial subscription, holding storage account `stalgaesim1107` and its private container `raw`;
@@ -36,10 +37,7 @@
    - Sheet 4: redline 1 (Azure hides reused sequences) is fixed by `SequenceConflicts()`.
    - Sheet 5: `campaign.py` bounds are 20–34 °C.
    - Possibly add sheets for SiLA and the plate. Republish to the same artifacts.
-3. **Liquid-handling slice 3: the robot.** An agent moves next, per the plan's slice 3.
-   - New optional extra `lab = ["pylabrobot==0.2.2"]`, using the non-deprecated names (`cor_96_wellplate_360uL_Fb`, `set_volume`); 1.0.0b1 is still beta.
-   - Code in `algae_sim/lab/`: a STARlet deck with tips, a stock reservoir and the assay plate. A protocol compiles recipes into steps, checks the tip budget and dead volume first, and updates `algae_sim.plate.Plate` with pipetting error. A `PlateReaderBackend` reads from the plate.
-   - A 2026-12-08 spike confirmed the simulator tracks tips and volumes and raises `NoTipError` / `TooLittleLiquidError`.
+3. **Liquid-handling slice 3: the robot. Built** on branch `lab-robot` (2026-12-09, entry below). Steven reviews, then pushes and opens the PR. Next is slice 4 (thread 5).
 4. **The `carbon-supply` branch is pushed, with no PR.** Steven decides whether it merges.
    - It holds a CO₂ gas-transfer model, off by default. It was pre-registered in `docs/validation-carbon.md` (on that branch); the nutrient fixes are merged in, and its 225 tests pass.
    - Result: it fixes the high-N overgrowth (E10 0.92 g/L, in range) but still fails the nitrogen response (0.76 against 1.04).
@@ -57,6 +55,18 @@
    - the PyLabRobot open-source contribution (Steven's Bio-OSS session);
    - lab-automation applications (the `apply` skill);
    - later AutoLab stage-8 slices (tracked in AutoLab's `STATE.md`; on a repin, rerun the benchmark arms and expect byte-identical observations).
+
+## 2026-12-09 — The robot (plan slice 3)
+
+- **Built** (branch `lab-robot`): an optional `lab` extra pinned to PyLabRobot 0.2.2, using only its non-deprecated names (checked by running the demo with deprecation warnings as errors). `algae_sim/lab/` holds:
+  - a STARlet deck: tips, four 200 mL troughs, a Corning 360 µL plate and a plate reader;
+  - recipes compiled into 8-channel steps, with the inoculum last and fresh tips for it;
+  - a preflight that checks tips, trough volume plus dead volume, tip range and well capacity;
+  - a run in which PyLabRobot books commanded volumes and `Plate` receives delivered ones;
+  - a `PlateReaderBackend` reading OD750 from the truth plate.
+- **Design choice:** the preflight checks the *setup sheet* (what the operator says is loaded). PyLabRobot's trackers stand in for the robot's run-time tip and liquid sensing, so a wrong deck fails mid-run with PyLabRobot's own `NoTipError` or `TooLittleLiquidError`. Tests cover both.
+- **PyLabRobot findings:** its volume tracker has no dead volume and lets a protocol drain a trough to zero, so dead volume is ours. Tip and volume tracking are process-wide switches. `PlateReader.read_absorbance` warns unless `use_new_return_type=True`. The chatterbox backend prints every movement; the demo hides it unless `--chatter`.
+- **Demo:** `scripts/lab_demo.py` builds 96 wells in 47 head movements with 119 tips, about 3 s in all. The day-4 map shows the scarcer of N and P setting the ceiling, and high-N, high-P wells saturate the reader. Pipetting error, dead volume and plate effects are illustrative.
 
 ## 2026-12-09 — Review fixes, merges, carbon supply, AutoLab resource metrics
 
