@@ -45,7 +45,7 @@ Nitrogen and phosphorus limitation with a Droop cell-quota model, switched on pe
 
 - **Uptake:** Michaelis-Menten on the external concentration, slowing as the cell fills: v = V_max · S/(K + S) · (Q_max − Q)/(Q_max − Q_min).
 - **Growth:** set by the internal quota, f(Q) = (1 − Q_min/Q)/(1 − Q_min/Q_max). That is 1 at Q_max, so μmax keeps its meaning, and 0 at Q_min. The scarcer nutrient limits (Liebig).
-- **Growth dilutes the quota;** dying cells take their quota with them. Element mass is conserved (tested).
+- **Growth dilutes the quota; dying cells take their quota with them; respiring cells keep theirs.** The 0.007 /h maintenance loss is respiration, which burns carbon, so it lowers dry weight and *raises* the quota. Only death (heat stress, a crash, grazers) removes nutrients with the cells. Treating maintenance as death drained nitrogen from stalled cultures until they shrank to a quarter; that was caught in review on 2026-12-09. Uptake also stops at the cells' capacity, whatever the step length. Element mass is conserved (tested).
 - **Inoculum:** starts at full quotas (grown nutrient-replete) with no medium carried over, unless set otherwise.
 
 | Parameter | Value | Source | Confidence |

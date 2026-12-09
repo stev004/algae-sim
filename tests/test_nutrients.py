@@ -46,7 +46,7 @@ class TestKinetics:
 
 
 class TestBookkeeping:
-    def test_growth_conserves_each_element_without_death(self):
+    def test_growth_conserves_each_element_without_death(self):  # basal loss off
         growth = replace(GrowthParams(), basal_loss_per_h=0.0)
         reactor = Reactor(culture(growth=growth))
         before = {e: element_total(reactor, e) for e in ("nitrogen", "phosphorus")}
@@ -66,8 +66,34 @@ class TestBookkeeping:
     def test_cells_dying_take_their_quota_with_them(self):
         state = NutrientState(nitrogen_mg_l=0.0, phosphorus_mg_l=0.0,
                               nitrogen_quota=0.05, phosphorus_quota=0.01)
-        step_nutrients(state, PARAMS, biomass_before_g_l=1.0, biomass_after_g_l=0.9, dt_s=10)
+        step_nutrients(state, PARAMS, biomass_before_g_l=1.0, biomass_after_g_l=0.9,
+                       dt_s=10, died_g_l=0.1)
         assert state.nitrogen_quota == pytest.approx(0.05)  # survivors unchanged
+
+    def test_respiration_keeps_nutrients_in_the_cells(self):
+        # Maintenance burns carbon: dry weight falls, the N stays, so the quota rises.
+        state = NutrientState(nitrogen_mg_l=0.0, phosphorus_mg_l=0.0,
+                              nitrogen_quota=0.05, phosphorus_quota=0.01)
+        step_nutrients(state, PARAMS, biomass_before_g_l=1.0, biomass_after_g_l=0.99, dt_s=10)
+        assert state.nitrogen_quota == pytest.approx(0.05 / 0.99)
+
+    def test_growth_and_death_in_one_step_are_counted_separately(self):
+        # Net +0.05 g/L, made of 0.1 grown and 0.05 died: the dead take 0.05 x quota.
+        state = NutrientState(nitrogen_mg_l=0.0, phosphorus_mg_l=0.0,
+                              nitrogen_quota=0.06, phosphorus_quota=0.01)
+        step_nutrients(state, PARAMS, biomass_before_g_l=1.0, biomass_after_g_l=1.05,
+                       dt_s=10, died_g_l=0.05)
+        assert state.nitrogen_quota == pytest.approx(0.06 * 0.95 / 1.05)
+
+    def test_a_long_step_never_fills_a_cell_past_its_maximum(self):
+        # Phosphorus uptake is fast enough to overshoot in one step longer than about
+        # 300 s (the plate's step); it must stop exactly at the cell's capacity.
+        state = NutrientState(nitrogen_mg_l=0.0, phosphorus_mg_l=100.0,
+                              nitrogen_quota=0.06, phosphorus_quota=0.003)
+        step_nutrients(state, PARAMS, biomass_before_g_l=1.0, biomass_after_g_l=1.0,
+                       dt_s=1600)
+        assert state.phosphorus_quota == pytest.approx(PARAMS.phosphorus.quota_max)
+        assert state.phosphorus_mg_l == pytest.approx(100.0 - 1000 * (0.026 - 0.003))
 
 
 class TestLimitation:
