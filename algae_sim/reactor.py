@@ -20,7 +20,7 @@ from typing import Any
 
 from algae_sim.carbon import CarbonParams, PhGrowthParams, ph_factor, step_ph
 from algae_sim.control import HysteresisController, PhController
-from algae_sim.growth import GrowthParams, gross_rate_per_h, step_biomass
+from algae_sim.growth import GrowthParams, death_rate_per_h, gross_rate_per_h, step_biomass
 from algae_sim.instruments import (
     Co2Valve,
     Heater,
@@ -225,6 +225,8 @@ class Reactor:
                 biomass_before_g_l=biomass_before,
                 biomass_after_g_l=self.true_biomass_g_per_l,
                 dt_s=cfg.dt_s,
+                died_g_l=biomass_before * death_rate_per_h(self.true_temperature_c, cfg.growth)
+                * cfg.dt_s / 3600,
             )
         carbon = cfg.carbon
         dosed_g = carbon.valve_flow_g_per_h * cfg.dt_s / 3600 if self.last_valve_open else 0.0
