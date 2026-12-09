@@ -77,6 +77,17 @@ class TestPipetting:
             plate.dispense("A1", MEDIUM, 100.0)
 
 
+    def test_a_pipetting_error_that_overfills_spills_and_is_logged(self):
+        heavy = Pipetting(cv_floor=0.0, cv_small_ul=0.0, bias=0.10)  # delivers 10 % extra
+        plate = Plate(PlateSettings(pipetting=heavy))
+        plate.dispense("A2", NITRATE, 350.0)  # commanded fits in 360; 385 arrives
+        entry = plate.log[-1]
+        assert plate.wells["A2"].volume_ul == 360.0
+        assert entry.spilled_ul == pytest.approx(25.0)
+        conc = plate.wells["A2"].mg_per_l(plate.wells["A2"].nitrogen_mg)
+        assert conc == pytest.approx(1000.0)  # the spill took its share; the mix is unchanged
+
+
 class TestEvaporation:
     def test_edge_wells_lose_water_faster_and_keep_their_cells(self):
         plate = Plate(PlateSettings(pipetting=EXACT))
@@ -122,6 +133,20 @@ class TestGrowth:
             seeded_well(plate, well)
         plate.advance(96)
         assert plate.wells["D4"].biomass_g_l < 0.5 * plate.wells["D5"].biomass_g_l
+
+
+class TestTime:
+    def test_many_short_advances_make_the_same_plate_as_one_long_one(self):
+        def plate_after(advances):
+            plate = Plate(PlateSettings(pipetting=EXACT))
+            seeded_well(plate, "C5")
+            for hours in advances:
+                plate.advance(hours)
+            return plate
+        one = plate_after([24.0])
+        many = plate_after([1 / 60] * (24 * 60))  # one minute at a time, 5-minute steps
+        assert many.elapsed_h == pytest.approx(one.elapsed_h)
+        assert many.wells["C5"].biomass_mg == pytest.approx(one.wells["C5"].biomass_mg)
 
 
 class TestReader:

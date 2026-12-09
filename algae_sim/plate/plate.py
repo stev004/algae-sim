@@ -30,7 +30,7 @@ import random
 from dataclasses import dataclass, field, replace
 
 from algae_sim.carbon import PhGrowthParams, ph_factor
-from algae_sim.growth import GrowthParams, step_biomass
+from algae_sim.growth import GrowthParams, death_rate_per_h, step_biomass
 from algae_sim.nutrients import NutrientParams, NutrientState, step_nutrients
 from algae_sim.plate.layout import WELLS, is_edge
 
@@ -134,6 +134,7 @@ class Dispense:
     commanded_ul: float
     delivered_ul: float
     at_h: float
+    spilled_ul: float = 0.0  # a pipetting error took the well past its capacity
 
 
 class Plate:
@@ -147,6 +148,7 @@ class Plate:
         self.elapsed_h = 0.0
         self.log: list[Dispense] = []
         self._rng = random.Random(self.settings.seed)
+        self._carry_s = 0.0  # time asked for but not yet a whole step
 
     # -- pipetting ------------------------------------------------------------------
 
@@ -168,8 +170,8 @@ class Plate:
             delivered = 0.0
         else:
             delivered = self.settings.pipetting.delivered(commanded_ul, self._rng)
-        self.log.append(Dispense(well, stock.name, commanded_ul, delivered, self.elapsed_h))
         if delivered == 0:
+            self.log.append(Dispense(well, stock.name, commanded_ul, 0.0, self.elapsed_h))
             return 0.0
         litres = delivered * 1e-6
         cells_mg = stock.biomass_g_l * 1000 * litres
@@ -178,6 +180,17 @@ class Plate:
         state.volume_ul += delivered
         state.nitrogen_mg += stock.nitrogen_mg_l * litres
         state.phosphorus_mg += stock.phosphorus_mg_l * litres
+        # The check above used the commanded volume, as a robot's would; a pipetting
+        # error can still overfill. The excess spills, carrying its share of the mix.
+        spilled = max(0.0, state.volume_ul - self.settings.max_volume_ul)
+        if spilled:
+            keep = self.settings.max_volume_ul / state.volume_ul
+            state.volume_ul = self.settings.max_volume_ul
+            state.biomass_mg *= keep
+            state.nitrogen_mg *= keep
+            state.phosphorus_mg *= keep
+        self.log.append(Dispense(well, stock.name, commanded_ul, delivered, self.elapsed_h,
+                                 spilled_ul=spilled))
         return delivered
 
     def _add_cells(self, state: WellState, cells_mg: float) -> None:
@@ -203,7 +216,11 @@ class Plate:
         if hours < 0:
             raise ValueError("time doesn't run backwards")
         s = self.settings
-        steps = round(hours * 3600 / s.dt_s)
+        # Carry any part-step over to the next call, so many short advances add up
+        # to the same plate as one long one (rounding each would drop them).
+        total_s = self._carry_s + hours * 3600
+        steps = int(total_s // s.dt_s + 1e-9)
+        self._carry_s = max(0.0, total_s - steps * s.dt_s)
         for _ in range(steps):
             for name, state in self.wells.items():
                 self._step(name, state)
@@ -237,10 +254,15 @@ class Plate:
         )
         contaminated = (name in s.faults.contaminated and state.inoculated_h is not None
                         and self.elapsed_h - state.inoculated_h >= s.faults.contamination_after_h)
+        # Death takes nutrients away with the cells (grazers eat them); maintenance
+        # respiration, inside step_biomass, doesn't.
+        died = before * death_rate_per_h(self.incubator.temperature_c, params) * s.dt_s / 3600
         if contaminated:
-            after *= math.exp(-s.faults.contamination_loss_per_h * s.dt_s / 3600)
+            grazed = after * (1 - math.exp(-s.faults.contamination_loss_per_h * s.dt_s / 3600))
+            after -= grazed
+            died += grazed
         step_nutrients(nutrients, s.nutrients, biomass_before_g_l=before,
-                       biomass_after_g_l=after, dt_s=s.dt_s)
+                       biomass_after_g_l=after, dt_s=s.dt_s, died_g_l=died)
         state.biomass_mg = after * 1000 * litres
         state.nitrogen_mg = nutrients.nitrogen_mg_l * litres
         state.phosphorus_mg = nutrients.phosphorus_mg_l * litres
