@@ -27,10 +27,9 @@
 
 **Open threads.** Agreed with Steven on 2026-12-09: the first three continue in a new thread.
 
-1. **Re-run `schema.kql` on the live cluster.** Steven moves next.
-   - Why: since 2026-11-16 the cluster lacks the `arg_min` (first-copy) views; since 2026-12-08 it lacks the `content_hash` column, `SequenceConflicts()` and the conflict count in `PipelineHealth()`.
-   - How: run each command in `algae_sim/azure/schema.kql` in the Data Explorer web UI (select it, then Run).
-   - Rows ingested before then have no hash and aren't checked for conflicts.
+1. **Live cluster schema: done 2026-12-09.** All of `schema.kql` ran as one `.execute database script` (16 commands completed).
+   - The old `arg_max` views couldn't be altered in place, so `EnvironmentClean` and `OdClean` were dropped and rebuilt as `arg_min` with backfill. Unique counts are unchanged: 9,766 environment rows and 266 OD rows.
+   - `PipelineHealth()`: 22 batches, 20,264 rows stored, 10,032 unique, 0 sequence conflicts. Rows from before 2026-12-08 have no hash, so they aren't checked for conflicts.
 2. **Anatomy guide, sheets 3–5 are stale.** An agent moves next.
    - Sources are in `docs/anatomy/0[1-5]-*.html`; the private artifacts are `9pbt6E21vkJQDsUXuX4cVF` (sheet 1), `KQJJLouuqvVG4BP67jPavV` (2), `S1JhU6K7V7frN8h9gqdirr` (3), `WW2uTkGri9Jr97nWgWaZPo` (4) and `RSzN7FNnqePTg6yiidask5` (5).
    - Sheet 3: a refused reconnect after a lost reply is now ambiguous, not retry-safe; the 30-day clock cap applies only during a hold; SiLA 2 is the second front door.
