@@ -20,7 +20,7 @@ from typing import Any
 
 from algae_sim.carbon import CarbonParams, PhGrowthParams, ph_factor, step_ph
 from algae_sim.control import HysteresisController, PhController
-from algae_sim.growth import GrowthParams, gross_rate_per_h, step_biomass
+from algae_sim.growth import GrowthParams, death_rate_per_h, gross_rate_per_h, step_biomass
 from algae_sim.instruments import (
     Co2Valve,
     Heater,
@@ -29,6 +29,7 @@ from algae_sim.instruments import (
     TemperatureSensor,
     ThermalCutout,
 )
+from algae_sim.nutrients import NutrientParams, NutrientState, step_nutrients
 from algae_sim.records import TelemetrySample
 from algae_sim.thermal import ThermalParams, step_temperature
 
@@ -62,6 +63,13 @@ class ReactorConfig:
     # Culture crash (e.g. contamination by grazers): biomass is lost from this hour.
     culture_crash_after_h: float | None = None
     culture_crash_loss_per_h: float = 0.15
+    # Nitrogen and phosphorus limitation (algae_sim.nutrients). None = off, which
+    # keeps the original model, logistic cap included, exactly.
+    nutrients: NutrientParams | None = None
+    nitrogen_mg_l: float = 0.0  # medium at inoculation, mg N/L (used only with nutrients)
+    phosphorus_mg_l: float = 0.0  # mg P/L
+    inoculum_nitrogen_quota: float | None = None  # g N/g dw; None = full (nutrient-replete)
+    inoculum_phosphorus_quota: float | None = None
     thermal: ThermalParams = field(default_factory=ThermalParams)
     growth: GrowthParams = field(default_factory=GrowthParams)
     carbon: CarbonParams = field(default_factory=CarbonParams)
@@ -149,6 +157,15 @@ class Reactor:
         self.heater_energy_wh = 0.0
         self.light_energy_wh = 0.0
         self.true_ph = config.ph_setpoint if config.start_ph is None else config.start_ph
+        self.nutrients: NutrientState | None = None
+        if config.nutrients is not None:
+            self.nutrients = NutrientState.inoculated(
+                config.nutrients,
+                nitrogen_mg_l=config.nitrogen_mg_l,
+                phosphorus_mg_l=config.phosphorus_mg_l,
+                nitrogen_quota=config.inoculum_nitrogen_quota,
+                phosphorus_quota=config.inoculum_phosphorus_quota,
+            )
         self.co2_dosed_g = 0.0
         # Safe state: heater forced off and lights off, whatever the controller wants.
         self.safe_state = False
@@ -184,10 +201,15 @@ class Reactor:
         light = 0.0 if self.safe_state else self.light_umol_m2_s
         # Growth uses the state at the start of the step (explicit Euler).
         ph_response = ph_factor(self.true_ph, cfg.ph_growth)
+        nutrient_response = (
+            None if self.nutrients is None else self.nutrients.growth_factor(cfg.nutrients)
+        )
         gross = gross_rate_per_h(
-            self.true_biomass_g_per_l, self.true_temperature_c, light, cfg.growth, ph_response
+            self.true_biomass_g_per_l, self.true_temperature_c, light, cfg.growth, ph_response,
+            nutrient_response,
         )
         produced_g_per_l = max(0.0, gross) * self.true_biomass_g_per_l * cfg.dt_s / 3600
+        biomass_before = self.true_biomass_g_per_l
         self.true_biomass_g_per_l = step_biomass(
             self.true_biomass_g_per_l,
             self.true_temperature_c,
@@ -195,7 +217,17 @@ class Reactor:
             cfg.growth,
             cfg.dt_s,
             ph_response,
+            nutrient_response,
         )
+        if self.nutrients is not None:
+            step_nutrients(
+                self.nutrients, cfg.nutrients,
+                biomass_before_g_l=biomass_before,
+                biomass_after_g_l=self.true_biomass_g_per_l,
+                dt_s=cfg.dt_s,
+                died_g_l=biomass_before * death_rate_per_h(self.true_temperature_c, cfg.growth)
+                * cfg.dt_s / 3600,
+            )
         carbon = cfg.carbon
         dosed_g = carbon.valve_flow_g_per_h * cfg.dt_s / 3600 if self.last_valve_open else 0.0
         self.co2_dosed_g += dosed_g
