@@ -108,6 +108,26 @@ AutoLab adapter ──HTTP──▶ HTTP handler (device/service.py)            
 
 **Limits.** No authentication: TLS proves which server a client is talking to, not who the client is, so the device still listens on loopback unless `--allow-remote`, and SiLA discovery stays off. The self-signed certificate lasts 364 days. The Feature definitions are Draft maturity and haven't been checked by another SiLA implementation.
 
+## The plate screen's robot (roadmap item 7, slice 3)
+
+```text
+recipes ─▶ compile_protocol ─▶ preflight (setup sheet) ─▶ Robot.run on PyLabRobot's simulator
+                                 tips, trough + dead         │ each step: pick up, aspirate,
+                                 volume, tip range, well     │ dispense (mix), discard
+                                                             ├▶ PyLabRobot trackers: commanded µL
+                                                             └▶ algae_sim.plate.Plate: delivered µL
+PyLabRobot PlateReader ─▶ AlgaeSimPlateReaderBackend ─▶ algae_sim.plate.PlateReader ─▶ the truth plate
+```
+
+`algae_sim/lab/` (optional `lab` extra, PyLabRobot 0.2.2; the only place PyLabRobot is imported):
+- **Deck** (`deck.py`): a STARlet with a tip carrier (up to 5 racks of 300 µL tips), a trough carrier (4 × 200 mL: medium, nutrient stocks, inoculum), a plate carrier with a Corning 360 µL flat-bottom plate, and a plate reader. All labware are PyLabRobot's catalogue definitions.
+- **Protocol** (`protocol.py`, plain Python): one step per stock per column, channel *i* serving row *i*; stocks in mixing order (inoculum last); tips reused across columns for stocks dispensed into cell-free wells, fresh per column for the inoculum, which is mixed in. **Preflight** checks the setup sheet before anything moves (tips; each trough's draw *plus* its dead volume; 1–300 µL per dispense; well capacity) and lists every problem at once. The robot also refuses a plate whose wells its books say are used.
+- **Two sets of books.** PyLabRobot's trackers hold what the robot believes (commanded volumes, empty tip spots). After each successful dispense the same commanded volume goes through `Plate.dispense`, whose pipetting error decides what arrives; `Plate.log` keeps both numbers.
+- **Run-time errors are PyLabRobot's own.** A rack emptier than the setup sheet says fails at pick-up with `NoTipError`; a trough lower than declared fails at aspiration with `TooLittleLiquidError`. They aren't wrapped; a note names the step, and wells already built stay built.
+- **Reader backend** (`reader.py`): implements PyLabRobot's `PlateReaderBackend` by reading the truth plate through algae-sim's vertical-read model. OD750 only; other wavelengths, luminescence and fluorescence are refused rather than faked.
+
+**Limits.** A simulator: no collision checking beyond PyLabRobot's, no liquid classes, no robot time. Troughs are tracked as commanded only (pipetting error isn't taken out of them). The incubator isn't on the deck: after building, the plate moves to the reader and grows there. PyLabRobot's tip and volume tracking are process-wide switches, which `build_deck` turns on. Dead volume (5 mL per trough), the 1 µL minimum and the pipetting error are illustrative.
+
 ## The data pipeline (roadmap item 5, local version)
 
 ```text

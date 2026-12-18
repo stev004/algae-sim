@@ -17,6 +17,9 @@ dependencies = []  # the reactor core is standard-library only
 # [tool.uv.sources]) so ongoing AutoLab work cannot change this project underneath it.
 autolab = ["autonomous-lab>=0.5"]
 plot = ["matplotlib>=3.9,<4"]
+# Simulated liquid handler for the plate screen (algae_sim/lab). Exact pin: 1.0 is
+# still beta and renames things; 0.2.2 is used with its non-deprecated names only.
+lab = ["pylabrobot==0.2.2"]
 # SiLA 2 front door for the device (algae_sim/sila). Exact pin: the generated
 # feature code in algae_sim/sila/generated must match the SDK that made it.
 sila = ["sila2[cryptography]==0.14.0"]  # cryptography: self-signed TLS certificates

@@ -4,7 +4,7 @@
 
 **Status: agreed 2026-12-08** (Steven, on condition of an independent review; Fable reviewed it the same day and agreed with nine changes, folded in below and listed at the end).
 
-**Progress (2026-12-09):** slice 1 merged (#3; illustrative, the check failed the N response); the AutoLab spike is done (below), with the AutoLab change in AutoLab `0d11840`; slice 2 merged (#4). Carbon supply is on branch `carbon-supply` (no PR yet). **Next: slice 3.**
+**Progress (2026-12-09):** slice 1 merged (#3; illustrative, the check failed the N response); the AutoLab spike is done (below), with the AutoLab change in AutoLab `0d11840`; slice 2 merged (#4); slice 3 built on branch `lab-robot` (2026-12-09, not yet merged). Carbon supply is on branch `carbon-supply` (no PR yet). **Next: slice 4.**
 
 ## The idea in one paragraph
 

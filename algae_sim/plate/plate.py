@@ -152,18 +152,23 @@ class Plate:
 
     # -- pipetting ------------------------------------------------------------------
 
-    def dispense(self, well: str, stock: Stock, commanded_ul: float) -> float:
+    def dispense(self, well: str, stock: Stock, commanded_ul: float, *,
+                 refuse_overfill: bool = True) -> float:
         """Add ``commanded_ul`` of ``stock`` as a real pipette would. Returns true uL.
 
-        Raises if the well would overflow, as a liquid handler's volume check
-        would refuse it before moving.
+        By default this raises if the well would overflow, standing in for a liquid
+        handler's volume check. That check uses this plate's *true* volume, which a
+        real robot can't see. A caller that keeps its own commanded books and has
+        already checked capacity against them (``algae_sim.lab.Robot``) passes
+        ``refuse_overfill=False``: then hidden over-delivery can't abort a run that
+        is safe on paper, and any excess simply spills, as it would on the bench.
         """
         if well not in self.wells:
             raise KeyError(f"no well {well!r}")
         if commanded_ul <= 0:
             raise ValueError("commanded volume must be positive")
         state = self.wells[well]
-        if state.volume_ul + commanded_ul > self.settings.max_volume_ul:
+        if refuse_overfill and state.volume_ul + commanded_ul > self.settings.max_volume_ul:
             raise ValueError(f"{well} would hold {state.volume_ul + commanded_ul:g} uL, "
                              f"more than {self.settings.max_volume_ul:g}")
         if well in self.settings.faults.missed_aspiration:
