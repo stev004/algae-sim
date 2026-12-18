@@ -71,6 +71,7 @@ A 96-well plate in an incubator, for the medium screen in [the plan](plans/liqui
 - **Reader:** vertical absorbance A = 0.04 + 3.2 × X (g/L) × path (cm) + noise (σ 0.003), saturating at 3.5. It reports the raw value, not a 1 cm equivalent.
   - **Evaporation alone doesn't change a vertical read.** X × path is cells per unit floor area, and that stays the same as water leaves.
   - **Edge wells still differ, through biology:** concentrated cells shade each other more and see more concentrated nutrients. In the demo, edge wells read about 4 % lower than inner wells on day 4 at the same nitrate.
+- **The screen** (`lab/screen.py`, illustrative): 100 µL wells with 10 µL of 1 g/L inoculum, stocks of 500 mg N/L and 50 mg P/L, 28 °C and 150 µmol/m²/s for the whole plate, read for 72 h. Chosen so the best-fed wells read about 3.35, under the reader's ceiling; at 200 µL they saturate by day 2. In a plate with one recipe everywhere, edge and inner wells' raw reads agree within 1 % at 72 h, while the same reads divided by liquid height are about 14 % higher on the edge.
 - **The robot** (`lab/`, illustrative): a 5 mL dead volume per 200 mL trough and a 1 µL minimum dispense, both chosen for the teaching model, not taken from Hamilton specs. In `scripts/lab_demo.py` the median pipetting error is about 1 %, and about 6 % at 1–2 µL.
 
 ## Instruments, control and energy

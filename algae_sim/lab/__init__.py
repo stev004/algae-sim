@@ -10,6 +10,8 @@ Install with ``uv sync --extra lab``.
 * ``robot``: runs a protocol; PyLabRobot books the commanded volumes, the hidden
   ``algae_sim.plate.Plate`` receives the delivered ones (with pipetting error).
 * ``reader``: a PyLabRobot ``PlateReaderBackend`` reading OD750 from that plate.
+* ``screen``: robot, incubator and reader as one device that takes a nitrate and
+  phosphate level per well slot, builds each plate in one pass and reads it.
 
 Simulated and illustrative throughout: the pipetting error, dead volumes and
 plate effects are teaching models, not measurements of any instrument.
@@ -28,15 +30,19 @@ from algae_sim.lab.protocol import (
 )
 from algae_sim.lab.reader import AlgaeSimPlateReaderBackend
 from algae_sim.lab.robot import Robot, StepRecord
+from algae_sim.lab.screen import PlateScreen, ScreenError, ScreenSettings
 
 __all__ = [
     "AlgaeSimPlateReaderBackend",
     "DeckSetup",
     "LabDeck",
+    "PlateScreen",
     "PreflightError",
     "Protocol",
     "Recipe",
     "Robot",
+    "ScreenError",
+    "ScreenSettings",
     "Source",
     "Step",
     "StepRecord",

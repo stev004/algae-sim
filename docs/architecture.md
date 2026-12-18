@@ -128,6 +128,26 @@ PyLabRobot PlateReader ─▶ AlgaeSimPlateReaderBackend ─▶ algae_sim.plate.
 
 **Limits.** A simulator: no collision checking beyond PyLabRobot's, no liquid classes, no robot time. Troughs are tracked as commanded only (pipetting error isn't taken out of them). The incubator isn't on the deck: after building, the plate moves to the reader and grows there. PyLabRobot's tip and volume tracking are process-wide switches, which `build_deck` turns on. Dead volume (5 mL per trough), the 1 µL minimum and the pipetting error are illustrative.
 
+## AutoLab drives the plate screen (roadmap item 7, slice 4)
+
+```text
+AutoLab (culture contract v2, unchanged)          algae-sim
+  round of 24 proposals ──▶ 96 SetpointCommands ─▶ autolab/plate.py ─▶ lab/screen.py: PlateScreen
+  (4 replicate "reactors" each)                    (adapter)            queue ─▶ one build ─▶ incubate
+  ◀── acknowledgements: applied mg/L + plate, well, volumes ◀───────────┘        │
+  ◀── telemetry: dosed µg N and P (commanded) + device fault codes ◀─────────────┤
+  ◀── OD750 through the read-only sensor contract ◀── plate reader ◀─────────────┘
+```
+
+- **Wells are reactors.** The 96 slots are AutoLab's `reactor_ids`; `batch_size: 24` splits them into 24 groups of 4, so a round is one plate and a recipe's replicates are 4 wells. Nitrate and phosphate (mg N/L, mg P/L in the finished well) are untracked controlled variables.
+- **The device owns the build** (`lab/screen.py`, no AutoLab imports). Commands queue; each is checked against the setup sheet together with everything already queued, and refused if the deck can't serve it. The robot builds once: 5 s after the last slot is filled, or, for a plate that never fills, after 10 minutes with no new command. In AutoLab's simulated time both fall after the whole round has sent its setpoints and before the clock moves. The 5 s is there because AutoLab measures nutrient use from a first telemetry read at the start of the hold, which must still see zero. A built plate takes no more wells; when every well is finished the plate is discarded and the next command starts a new one.
+- **Applied is what the robot can pipette.** A requested concentration is snapped to whole 1 µL steps of stock (5 mg N/L, 0.5 mg P/L); the acknowledgement reports that, with the plate number, physical well and commanded volumes in its `metadata`.
+- **Layout.** `randomised` draws a new slot-to-well map per plate; `fixed` keeps slot order. The map is in every acknowledgement and in the device log.
+- **Nutrient cost.** The device counts the nitrogen and phosphorus it *commanded* into each well and declares them as resource metrics (`nitrogen_ug`, `phosphorus_ug`; AutoLab ADR 0006). The counters read zero until the build, because AutoLab takes resource use as last telemetry minus first.
+- **t = 0 read.** The device reads the plate after the build and raises `inoculum_out_of_range` for a well outside the expected inoculum OD; the campaign lists that code as a QC failure. AutoLab's own optional t = 0 reading can't be served: it is taken per experiment, while the rest of the round is still queuing, so the plate isn't built yet.
+
+**Limits.** Robot time and the deck reload between plates aren't modelled (the reload is only logged). The plate grows on the reader. A part-filled plate waits 10 minutes for more commands, so it starts growing that much after its hold begins; a client slower than 10 minutes between commands would still split a plate. Wells are 100 µL so that a full plate stays under the reader's 3.5 ceiling for 72 h.
+
 ## The data pipeline (roadmap item 5, local version)
 
 ```text

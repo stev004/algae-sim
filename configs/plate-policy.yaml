@@ -1,0 +1,22 @@
+# Trusted installation policy for the plate screen (culture contract v2).
+# Campaign documents cannot widen these limits; the effective range for each
+# variable is policy ∩ device. Values are illustrative for a simulated 96-well
+# screen, not validated for any organism, medium or instrument.
+schema_version: "2"
+policy_name: culture_policy_simulated_plate_screen
+policy_version: "1"
+setpoint_limits:
+  # Concentrations in the finished well, as the element: mg N/L and mg P/L.
+  nitrate:
+    minimum: {value: 0, unit: milligram / liter}
+    maximum: {value: 200, unit: milligram / liter}
+    resolution: {value: 5, unit: milligram / liter}
+  phosphate:
+    minimum: {value: 0, unit: milligram / liter}
+    maximum: {value: 10, unit: milligram / liter}
+    resolution: {value: 0.5, unit: milligram / liter}
+maximum_duration: {value: 96, unit: hour}
+minimum_sampling_interval: {value: 2, unit: hour}
+maximum_sample_points: 50
+maximum_replicates: 8
+trusted_compilers: ["culture_hold_compiler@1.0.0"]

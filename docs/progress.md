@@ -2,10 +2,10 @@
 
 [Project overview](../README.md) · [Working agreement](../AGENTS.md) · [Architecture](architecture.md) · [Model](model.md) · [Data pipeline](data-pipeline.md)
 
-## Current handoff — 2026-12-09
+## Current handoff — 2026-12-18
 
-**State.** `main` at `f132235` (PRs #2, #3 and #4 merged 2026-12-09). The [case study](case-study.md) is still the portfolio entry point; its headline numbers are unchanged.
-- **Reactor and AutoLab:** culture contract v2, pinned to AutoLab `176cebc`. AutoLab `main` is now `0d11840`, which adds controller-declared resource metrics; that isn't pinned yet (see slice 4 below).
+**State.** `main` at `417696e` (PR #5, the robot, merged 2026-12-18). Slice 4 is built on branch `plate-screen`, not yet pushed. The [case study](case-study.md) is still the portfolio entry point; its headline numbers are unchanged.
+- **Reactor and AutoLab:** culture contract v2. On `plate-screen` the pin moves from AutoLab `176cebc` to `0d11840` (controller-declared resource metrics, ADR 0006); all 72 benchmark rows checked reproduce at the new pin. AutoLab `main` has since moved to `c50bc33` (first real hardware, a named end-point metric); that isn't pinned.
 - **Device:** HTTP and SiLA 2 (TLS by default) on one `DeviceService`. Run it with `device serve --sila-port N`; demo in `scripts/sila_demo.py`.
 - **Model:**
   - Growth uses cited *C. vulgaris* values with self-shading ([model.md](model.md)). Against Pinto 2026, 9 of 12 runs pass at a 5 cm light path, but the temperature ranking is backwards ([validation.md](validation.md)).
@@ -15,9 +15,10 @@
   - slice 1 (nutrients) done;
   - the AutoLab spike is done: culture contract, plus the resource-metrics change now in AutoLab `0d11840`;
   - slice 2 (`algae_sim/plate/`, `scripts/plate_demo.py`) done;
-  - slice 3 (`algae_sim/lab/`, `scripts/lab_demo.py`) built on branch `lab-robot`, not yet pushed or merged;
-  - **slice 4, AutoLab drives the screen, is next.**
-- **Checks:** `uv run pytest` (224 passed on `main`; 242 on `lab-robot`) and `uv run ruff check .`. `scripts/check_reproduction.py --runs 1` reproduces all 72 committed benchmark rows. Fresh environments need `uv sync --all-extras` first.
+  - slice 3 (`algae_sim/lab/`, `scripts/lab_demo.py`) done;
+  - **slice 4, AutoLab drives the screen, is built on `plate-screen`** (`scripts/screen_demo.py`; entry below);
+  - slice 5, the dashboard, stays deferred.
+- **Checks:** `uv run pytest` (243 passed on `main`; 285 on `plate-screen`) and `uv run ruff check .`. `scripts/check_reproduction.py --runs 1` reproduces all 72 committed benchmark rows. Fresh environments need `uv sync --all-extras` first.
 
 **Azure resources, all Steven's:**
 - resource group `rg-algae-sim-pipeline` (UK South) on a free-trial subscription, holding storage account `stalgaesim1107` and its private container `raw`;
@@ -36,24 +37,38 @@
    - Sheet 4: redline 1 (Azure hides reused sequences) is fixed by `SequenceConflicts()`.
    - Sheet 5: `campaign.py` bounds are 20–34 °C.
    - Possibly add sheets for SiLA and the plate. Republish to the same artifacts.
-3. **Liquid-handling slice 3: the robot. Built** on branch `lab-robot` (2026-12-09, entry below). Steven reviews, then pushes and opens the PR. Next is slice 4 (thread 5).
+3. **Liquid-handling slice 3: the robot.** Merged (#5, 2026-12-18). The `lab-robot` branch and the worktree `.claude/worktrees/agent-afcc5fc27ec55ebca` can be removed.
 4. **The `carbon-supply` branch is pushed, with no PR.** Steven decides whether it merges.
    - It holds a CO₂ gas-transfer model, off by default. It was pre-registered in `docs/validation-carbon.md` (on that branch); the nutrient fixes are merged in, and its 225 tests pass.
    - Result: it fixes the high-N overgrowth (E10 0.92 g/L, in range) but still fails the nitrogen response (0.76 against 1.04).
    - It also found that Pinto's medium has 500 mg/L NaHCO₃, and that `carbon.py`'s fixed 8 h air exchange is inconsistent with a kLa.
    - Next science step, if wanted: growth on stored carbon after nitrogen runs out.
    - The worktree `.claude/worktrees/agent-a89be8b9e6a4442f8` can be removed once it's merged or dropped.
-5. **Slice 4, AutoLab drives the screen:** waits on slice 3.
-   - Repin AutoLab to `0d11840` in `pyproject.toml` (`[tool.uv.sources]`), then `uv lock`.
-   - The plate controller declares `resource_metrics`, e.g. `{"nitrate": {"metric": "nitrate_mg", "unit": "milligram"}}`.
-   - Wells are reactors and nutrients are untracked variables, with a randomised well map per plate.
-   - AutoLab CI run 48222716842 on `0d11840` was still running when this was written; check it first.
+5. **Slice 4, AutoLab drives the screen: built** on branch `plate-screen` (worktree `.claude/worktrees/plate-screen`; entry below). Steven reviews, then it's pushed and a PR opened.
+   - For Steven to decide: whether the dropped optimiser-against-grid claim and the weaker layout evidence are acceptable as the milestone's result, or whether to add a sourced high-dose inhibition term or more factors (plate temperature, light) first.
+   - For AutoLab's session, if wanted: a round-level "all setpoints issued" point before the first reading, so the contract's own t = 0 read works for plates.
+   - Not done: repinning to AutoLab `c50bc33`.
 6. **Hand-fix exercises are parked** at Steven's request (`HAND_FIX.md`, untracked and git-excluded). Exercise 2's bug class turned up for real in `DeviceClient` and was fixed by an agent (`06f1f58`), so exercise 2 needs a new target if it's resumed.
 7. **Azure free account lapses around 2026-12-14.** Steven moves next. Default: let it lapse; nothing is charged, and the storage account and blobs (regenerable from `runs/pipeline-demo`) go. The Data Explorer free cluster lasts a year. If he upgrades instead, add a £5 budget alert first.
 8. **Unchanged background threads:**
    - the PyLabRobot open-source contribution (Steven's Bio-OSS session);
    - lab-automation applications (the `apply` skill);
    - later AutoLab stage-8 slices (tracked in AutoLab's `STATE.md`; on a repin, rerun the benchmark arms and expect byte-identical observations).
+
+## 2026-12-18 — AutoLab drives the plate screen (plan slice 4)
+
+- **Merged first:** #5 (the robot), at Steven's word. `main` is `417696e`.
+- **Repinned** AutoLab `176cebc` → `0d11840`. `scripts/check_reproduction.py --runs 1`: 72 rows match.
+- **Built** (branch `plate-screen`):
+  - `algae_sim/lab/screen.py`: robot, incubator and reader as one device. Commands queue, are preflighted at the door, and the plate is built in one pass once it is full (5 s after the last slot, or after 10 quiet minutes for a part plate); a fresh randomised well map per plate; the device's own t = 0 read; dosing counters from commanded volumes.
+  - `algae_sim/autolab/plate.py`: adapter `algae-sim-plate`. Wells are reactors, nitrate and phosphate are untracked setpoints, `nitrogen_ug` and `phosphorus_ug` are declared resource metrics, and the well map is in every acknowledgement.
+  - `algae_sim/autolab/plate_campaign.py`, `configs/plate-screen.yaml`, `configs/plate-policy.yaml`, `scripts/screen_demo.py`.
+- **Result:** 72 recipes on three plates through AutoLab in about 8 s; each plate one pass (120 tips); three injected faults fail the right wells, and one recipe is rejected at 2 of 4 wells. Reproducible run to run.
+- **Findings** ([plan](plans/liquid-handling.md#slice-4-result-2026-12-18)):
+  - AutoLab's own t = 0 read can't be served by a plate built once per round, so the device does it.
+  - The optimiser-against-grid claim is dropped: 49 of 71 usable recipes sit on the trade-off front.
+  - The raw vertical read has almost no edge effect, so the layout barely matters for what AutoLab optimises. A per-cm read is about 14 % high on the edge; there a fixed layout repeats the bias on the same groups every plate (r = +0.98) and the randomised one reshuffles it (r = +0.04).
+- **Tests:** 42 new (21 device, 21 adapter and campaign); 285 pass.
 
 ## 2026-12-09 — The robot (plan slice 3)
 
