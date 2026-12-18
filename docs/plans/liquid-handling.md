@@ -83,7 +83,7 @@ AutoLab ran the screen end to end through the culture contract, with no AutoLab 
 
 What the plan asked for, and what happened:
 
-- **Plate-build batching: done, by queueing.** The contract sends one well's command at a time, and a robot builds a plate in one pass. The device queues commands and builds when they stop arriving; each plate was built in one pass (48 head movements, 120 tips).
+- **Plate-build batching: done, by queueing.** The contract sends one well's command at a time, and a robot builds a plate in one pass. The device queues commands and builds once the plate is full (or, for a part plate, once commands have stopped for 10 minutes); each plate was built in one pass (48 head movements, 120 tips).
 - **Randomised well map in the evidence: done.** Plate number, physical well and commanded volumes ride on every setpoint acknowledgement.
 - **t = 0 read: done by the device, not by AutoLab.** AutoLab's `inoculation_reading` is taken per experiment, straight after that experiment's own setpoints, while the other 23 experiments of the round are still sending theirs. A plate built once per round isn't built yet at that moment. The device reads the plate after the build and reports `inoculum_out_of_range` as a fault code. *For AutoLab's session, if wanted:* a round-level "all setpoints issued" point before the first reading would let the contract's own t = 0 read work for plates.
 - **Objective with a real trade-off: partly.** Growth is maximised against nitrogen and phosphorus dosed (device-declared resource metrics, ADR 0006). There is no high-dose inhibition in the model, so I didn't add one. The result is a three-way trade-off surface, not an optimum: 49 of 71 usable recipes are on the front.
@@ -91,7 +91,7 @@ What the plan asked for, and what happened:
 - **Evidence that randomising removes edge bias: not as stated.** In this model the raw vertical read, which is what AutoLab optimises, has almost no edge effect: evaporation concentrates the cells as much as it shortens the light path. With one recipe in all 96 wells, the 24 groups differ by 2 to 4 %, and which groups read high doesn't repeat from plate to plate (r ≈ 0) under either layout. A per-cm (pathlength-corrected) read does show the edge, about 14 % high at 72 h. There the fixed layout puts the same four groups on the edge of every plate (r = +0.98 between plates), and the randomised layout reshuffles them (r = +0.04). Randomising doesn't shrink the spread on one plate; it stops the bias sticking to the same recipes.
 - **QC and the replicate rule work on wells.** Three injected faults: a missed aspiration (plate 1) and a contaminated well (plate 2) each cost one well of four and the recipe still counts; two missed aspirations in one recipe (plate 3) leave 2 of 4 and the recipe is rejected.
 
-Limits specific to this slice: robot time and the deck reload between plates aren't modelled; the build trigger is a 60 s quiet period; wells are 100 µL to keep the reader on scale; all of it sits on the nutrient model that failed its validation check.
+Limits specific to this slice: robot time and the deck reload between plates aren't modelled; a full plate builds 5 s after its last command and a part plate after 10 quiet minutes; wells are 100 µL to keep the reader on scale; all of it sits on the nutrient model that failed its validation check.
 
 ## Decisions
 

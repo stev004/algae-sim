@@ -7,11 +7,17 @@ reads it. It knows nothing about AutoLab: ``algae_sim.autolab.plate`` translates
 
 Rules the device enforces itself, with no client connected:
 
-* **A plate is built once, in one pass.** Commands queue; the robot starts when no
-  new command has arrived for ``build_delay_s``. An 8-channel head fills a plate
-  column by column, so building well by well as commands arrive would waste
-  tips and isn't how a plate is made. Until the build, a queued well holds no
-  liquid and its dosing counters read zero.
+* **A plate is built once, in one pass.** Commands queue. An 8-channel head fills
+  a plate column by column, so building well by well as commands arrive would
+  waste tips and isn't how a plate is made. The robot starts when it knows the
+  plate is complete: ``full_plate_settle_s`` after the last slot is filled. A
+  part-filled plate can't be known to be complete, so it waits for a long quiet
+  period instead (``build_delay_s`` with no new command). Until the build, a
+  queued well holds no liquid and its dosing counters read zero.
+* **Why a full plate still waits a few seconds.** A client that measures nutrient
+  use as "counter at the end minus counter at the start of the hold" (AutoLab
+  does) must be able to read zero first. Building the instant the last command
+  lands would beat that first read for the wells queued last.
 * **Preflight at the door.** Each command is checked against the setup sheet
   together with everything already queued (tips, stock volumes with dead volume,
   pipettable volumes). A command the deck can't serve is refused, not queued.
@@ -103,7 +109,10 @@ class ScreenSettings:
     tip_racks: int = 2
     temperature_c: float = 28.0
     light_umol_m2_s: float = 150.0
-    build_delay_s: float = 60.0
+    # When the robot starts: soon after the last slot is filled, or, for a plate that
+    # never fills, after this long with no new command (see the module docstring).
+    full_plate_settle_s: float = 5.0
+    build_delay_s: float = 600.0
     maximum_hold_h: float = 168.0
     # Accepted OD750 at the device's own t = 0 read (raw, vertical path).
     inoculum_od_minimum: float = 0.08
@@ -117,8 +126,10 @@ class ScreenSettings:
             raise ScreenError(f"slots must be 1 to {len(WELLS)}")
         if self.layout not in LAYOUTS:
             raise ScreenError(f"layout must be one of {LAYOUTS}")
-        if self.pipetting_step_ul <= 0 or self.build_delay_s < 0:
-            raise ScreenError("pipetting step must be positive and build delay not negative")
+        if self.pipetting_step_ul <= 0:
+            raise ScreenError("pipetting step must be positive")
+        if not 0 <= self.full_plate_settle_s <= self.build_delay_s:
+            raise ScreenError("need 0 <= full_plate_settle_s <= build_delay_s")
         fullest = (self.inoculum_ul + self._volume_ul(self.maximum_nitrate_mg_l, NITRATE)
                    + self._volume_ul(self.maximum_phosphate_mg_l, PHOSPHATE))
         if fullest >= self.well_volume_ul:
@@ -386,7 +397,10 @@ class PlateScreen:
         if plate is None or plate.done or plate.last_command_at is None:
             return
         if not plate.built and plate.build_failed is None:
-            due = plate.last_command_at + timedelta(seconds=self.settings.build_delay_s)
+            s = self.settings
+            full = len(plate.wells) == s.slots
+            wait_s = s.full_plate_settle_s if full else s.build_delay_s
+            due = plate.last_command_at + timedelta(seconds=wait_s)
             if now < due:
                 return
             await self._build(plate, due)

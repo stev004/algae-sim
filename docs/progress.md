@@ -18,7 +18,7 @@
   - slice 3 (`algae_sim/lab/`, `scripts/lab_demo.py`) done;
   - **slice 4, AutoLab drives the screen, is built on `plate-screen`** (`scripts/screen_demo.py`; entry below);
   - slice 5, the dashboard, stays deferred.
-- **Checks:** `uv run pytest` (243 passed on `main`; 283 on `plate-screen`) and `uv run ruff check .`. `scripts/check_reproduction.py --runs 1` reproduces all 72 committed benchmark rows. Fresh environments need `uv sync --all-extras` first.
+- **Checks:** `uv run pytest` (243 passed on `main`; 285 on `plate-screen`) and `uv run ruff check .`. `scripts/check_reproduction.py --runs 1` reproduces all 72 committed benchmark rows. Fresh environments need `uv sync --all-extras` first.
 
 **Azure resources, all Steven's:**
 - resource group `rg-algae-sim-pipeline` (UK South) on a free-trial subscription, holding storage account `stalgaesim1107` and its private container `raw`;
@@ -60,7 +60,7 @@
 - **Merged first:** #5 (the robot), at Steven's word. `main` is `417696e`.
 - **Repinned** AutoLab `176cebc` → `0d11840`. `scripts/check_reproduction.py --runs 1`: 72 rows match.
 - **Built** (branch `plate-screen`):
-  - `algae_sim/lab/screen.py`: robot, incubator and reader as one device. Commands queue, are preflighted at the door, and the plate is built in one pass once they stop; a fresh randomised well map per plate; the device's own t = 0 read; dosing counters from commanded volumes.
+  - `algae_sim/lab/screen.py`: robot, incubator and reader as one device. Commands queue, are preflighted at the door, and the plate is built in one pass once it is full (5 s after the last slot, or after 10 quiet minutes for a part plate); a fresh randomised well map per plate; the device's own t = 0 read; dosing counters from commanded volumes.
   - `algae_sim/autolab/plate.py`: adapter `algae-sim-plate`. Wells are reactors, nitrate and phosphate are untracked setpoints, `nitrogen_ug` and `phosphorus_ug` are declared resource metrics, and the well map is in every acknowledgement.
   - `algae_sim/autolab/plate_campaign.py`, `configs/plate-screen.yaml`, `configs/plate-policy.yaml`, `scripts/screen_demo.py`.
 - **Result:** 72 recipes on three plates through AutoLab in about 8 s; each plate one pass (120 tips); three injected faults fail the right wells, and one recipe is rejected at 2 of 4 wells. Reproducible run to run.
@@ -68,7 +68,7 @@
   - AutoLab's own t = 0 read can't be served by a plate built once per round, so the device does it.
   - The optimiser-against-grid claim is dropped: 49 of 71 usable recipes sit on the trade-off front.
   - The raw vertical read has almost no edge effect, so the layout barely matters for what AutoLab optimises. A per-cm read is about 14 % high on the edge; there a fixed layout repeats the bias on the same groups every plate (r = +0.98) and the randomised one reshuffles it (r = +0.04).
-- **Tests:** 40 new (19 device, 21 adapter and campaign); 283 pass.
+- **Tests:** 42 new (21 device, 21 adapter and campaign); 285 pass.
 
 ## 2026-12-09 — The robot (plan slice 3)
 

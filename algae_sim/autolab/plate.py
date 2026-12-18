@@ -15,7 +15,8 @@ AutoLab's culture contract was written for reactors. This adapter presents a
   every replicate really sat.
 
 The device (``algae_sim.lab.screen.PlateScreen``) queues commands and has the
-robot build the plate once they stop arriving. In AutoLab's simulated time that
+robot build the plate once every slot is filled (or, for a part plate, once
+commands have stopped for a while). In AutoLab's simulated time that
 is after every experiment in the round has sent its setpoints and before the
 clock first moves. One consequence: AutoLab's optional t = 0 reading
 (``culture_design.inoculation_reading``) can't be used here. AutoLab takes it per

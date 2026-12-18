@@ -81,20 +81,46 @@ class TestQueueing:
 
 
 class TestOnePassBuild:
-    def test_nothing_is_built_until_the_queue_settles(self):
+    def test_a_full_plate_is_built_a_few_seconds_after_its_last_slot_is_filled(self):
         device = PlateScreen(ScreenSettings(seed=2))
         fill(device)
-        before = run(device.telemetry("slot-01", T0 + timedelta(seconds=59)))
+        # Inside the settle time the counters still read zero, so a client that
+        # measures use from the start of the hold gets its zero.
+        before = run(device.telemetry("slot-96", T0 + timedelta(seconds=4)))
         assert before.dosed_ug == {"nitrate": 0.0, "phosphate": 0.0}
-        assert run(device.read_od("slot-01", T0 + timedelta(seconds=59))) is None
+        assert run(device.read_od("slot-01", T0 + timedelta(seconds=4))) is None
         assert not any(e["event"] == "plate_built" for e in device.log)
 
-        after = run(device.telemetry("slot-01", T0 + timedelta(seconds=60)))
+        after = run(device.telemetry("slot-01", T0 + timedelta(seconds=5)))
         # 10 uL of 500 mg N/L is 5 ug; 10 uL of 50 mg P/L is 0.5 ug.
         assert after.dosed_ug == {"nitrate": pytest.approx(5.0), "phosphate": pytest.approx(0.5)}
         built = [e for e in device.log if e["event"] == "plate_built"]
         assert len(built) == 1 and built[0]["wells"] == 96
+        assert built[0]["at"] == T0 + timedelta(seconds=5)
         assert built[0]["tips"] <= device.settings.tip_racks * 96
+
+    def test_a_part_plate_waits_for_a_long_quiet_period_and_a_slow_client_does_not_split_it(self):
+        device = PlateScreen(ScreenSettings(seed=2))
+        slots = device.settings.slot_ids
+        fill(device, slots=slots[:4])
+        # Nine minutes later the plate still isn't full, so it's still open: a
+        # client that is slow between commands gets all its wells onto one plate.
+        nine_minutes = T0 + timedelta(minutes=9)
+        run(device.advance_to(nine_minutes))
+        assert not any(e["event"] == "plate_built" for e in device.log)
+        late = fill(device, at=nine_minutes, slots=slots[4:8], tag="late")
+        assert {a.plate for a in late} == {1}
+
+        # The quiet period runs from the last command, not the first.
+        run(device.advance_to(nine_minutes + timedelta(seconds=599)))
+        assert not any(e["event"] == "plate_built" for e in device.log)
+        run(device.advance_to(nine_minutes + timedelta(seconds=600)))
+        built = [e for e in device.log if e["event"] == "plate_built"]
+        assert len(built) == 1 and built[0]["wells"] == 8
+
+    def test_the_settle_time_cannot_be_longer_than_the_quiet_period(self):
+        with pytest.raises(ScreenError, match="full_plate_settle_s"):
+            ScreenSettings(full_plate_settle_s=30.0, build_delay_s=10.0)
 
     def test_a_built_plate_takes_no_more_wells(self):
         device = PlateScreen()
@@ -206,7 +232,9 @@ class TestReads:
         assert none < n_only < both < 3.5  # under the reader's ceiling: not saturated
         assert both > 3 * none
         reading = run(device.read_od(s[8], LATER))
-        assert not reading.saturated and reading.elapsed_h == pytest.approx(72.0, abs=0.1)
+        # A part plate is built ten minutes after its last command, so it has
+        # grown for slightly less than the 72 h since the commands.
+        assert not reading.saturated and reading.elapsed_h == pytest.approx(71.83, abs=0.1)
 
     def test_the_raw_vertical_read_hides_the_edge_effect_a_per_cm_read_shows(self):
         device = PlateScreen(ScreenSettings(layout="fixed", seed=10))
