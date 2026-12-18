@@ -1,0 +1,102 @@
+# Culture campaign on a 96-well plate: AutoLab proposes nitrate and phosphate levels,
+# a simulated liquid handler (PyLabRobot) builds them, and a plate reader reads OD750.
+#
+# One round is one plate: 24 conditions, each in 4 replicate wells. The device
+# shuffles which physical well each slot gets, per plate, and records the map in
+# every setpoint acknowledgement.
+#
+# Requires the controller adapter "algae-sim-plate" (algae-sim's autolab and lab
+# extras). The growth, nutrient, pipetting and plate models behind it are
+# illustrative, and the nutrient model failed its validation check
+# (docs/validation-nutrients.md): results are not predictions.
+schema_version: "1"
+experiment_type: culture
+
+campaign:
+  name: algae_sim_plate_screen
+  seed: 11
+  max_experiments: 72
+
+objective:
+  metrics:
+    - name: final_od750
+      direction: maximize
+      unit: dimensionless
+    # Nutrient the robot was told to dose into a well, as the element.
+    - name: nitrogen_ug
+      direction: minimize
+      unit: microgram
+    - name: phosphorus_ug
+      direction: minimize
+      unit: microgram
+
+parameter_space:
+  nitrate:
+    kind: continuous
+    unit: milligram / liter
+    minimum: 0
+    maximum: 200
+    resolution: 5
+  phosphate:
+    kind: continuous
+    unit: milligram / liter
+    minimum: 0
+    maximum: 10
+    resolution: 0.5
+
+culture_design:
+  # 96 slots in 24 groups of 4 (optimization.batch_size): 4 replicate wells per
+  # condition, and at least 3 must pass QC for the condition to count.
+  reactor_ids: [
+    slot-01, slot-02, slot-03, slot-04, slot-05, slot-06, slot-07, slot-08, slot-09,
+    slot-10, slot-11, slot-12, slot-13, slot-14, slot-15, slot-16, slot-17, slot-18,
+    slot-19, slot-20, slot-21, slot-22, slot-23, slot-24, slot-25, slot-26, slot-27,
+    slot-28, slot-29, slot-30, slot-31, slot-32, slot-33, slot-34, slot-35, slot-36,
+    slot-37, slot-38, slot-39, slot-40, slot-41, slot-42, slot-43, slot-44, slot-45,
+    slot-46, slot-47, slot-48, slot-49, slot-50, slot-51, slot-52, slot-53, slot-54,
+    slot-55, slot-56, slot-57, slot-58, slot-59, slot-60, slot-61, slot-62, slot-63,
+    slot-64, slot-65, slot-66, slot-67, slot-68, slot-69, slot-70, slot-71, slot-72,
+    slot-73, slot-74, slot-75, slot-76, slot-77, slot-78, slot-79, slot-80, slot-81,
+    slot-82, slot-83, slot-84, slot-85, slot-86, slot-87, slot-88, slot-89, slot-90,
+    slot-91, slot-92, slot-93, slot-94, slot-95, slot-96
+  ]
+  minimum_passing_replicates: 3
+  duration: {value: 72, unit: hour}
+  sampling_interval: {value: 24, unit: hour}
+  sample_tolerance: {value: 10, unit: minute}
+  telemetry_interval: {value: 24, unit: hour}
+
+culture_qc:
+  # Nothing is tracked: a well is dosed once, not held at a setpoint.
+  tracking_warmups: {}
+  tracking_tolerances: {}
+  minimum_telemetry_coverage: 0.9
+  maximum_missing_reading_fraction: 0.0
+  require_final_reading: true
+  # Device fault codes that fail a replicate. inoculum_out_of_range comes from the
+  # device's own t = 0 read; build_failed means the robot stopped mid-plate.
+  contamination_fault_codes: [contamination_suspected, inoculum_out_of_range, build_failed]
+  # Illustrative screens (not validated for any organism).
+  maximum_od_drop: 0.05
+  maximum_specific_growth_rate_per_hour: 0.5
+
+execution:
+  controller:
+    adapter: algae-sim-plate
+    controller_id: algae-sim-plate-001
+    settings:
+      seed: 11
+      layout: randomised
+      # Injected faults, by plate number, to show QC and the replicate rule:
+      #   plate 1: slot-07's tip draws air   -> empty well, 3 of 4 replicates pass
+      #   plate 2: slot-30 is contaminated   -> OD drops, 3 of 4 replicates pass
+      #   plate 3: slot-50 and slot-51 (one condition) draw air -> 2 of 4, QC fails
+      missed_aspirations: {1: [slot-07], 3: [slot-50, slot-51]}
+      contaminated: {2: [slot-30]}
+  clock: simulated
+  on_interrupt: safe_state
+
+optimization:
+  strategy: bayesian
+  startup_experiments: 24
+  batch_size: 24

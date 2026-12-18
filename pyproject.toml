@@ -48,9 +48,11 @@ algae_sim_od = "algae_sim.autolab.sensor:create_sensor"
 [project.entry-points."autonomous_lab.culture_controllers"]
 algae-sim-reactor = "algae_sim.autolab.controller:create_controller"
 algae-sim-device = "algae_sim.autolab.remote:create_remote_controller"
+# The plate screen (needs the lab extra as well: PyLabRobot builds the plate).
+algae-sim-plate = "algae_sim.autolab.plate:create_plate_controller"
 
 [tool.uv.sources]
-autonomous-lab = { git = "https://github.com/stev004/autolab", rev = "176cebcac5ffe4be6c5fd0e4a50ef3ac87aa67c6" }
+autonomous-lab = { git = "https://github.com/stev004/autolab", rev = "0d11840b212980d9729c383e7a93ea1086d83356" }
 
 [tool.hatch.metadata]
 allow-direct-references = true

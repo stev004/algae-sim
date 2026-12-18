@@ -90,6 +90,15 @@ uv sync --extra lab
 uv run python scripts/lab_demo.py   # preflight, commanded vs delivered, day-4 plate map
 ```
 
+**AutoLab drives the screen.** AutoLab proposes nitrate and phosphate levels, 24 recipes a round; the robot builds each round as one plate with 4 replicate wells per recipe, shuffled over the plate; a plate reader reads OD750 daily; AutoLab's QC decides which wells count. Nutrient dosed is an objective to minimise, next to growth:
+
+```bash
+uv sync --all-extras
+uv run python scripts/screen_demo.py   # three plates through AutoLab, then a layout check
+```
+
+It makes no optimiser-against-grid claim: with two saturating nutrients, most recipes are trade-offs, not winners ([what the run showed](docs/plans/liquid-handling.md#slice-4-result-2026-12-18)).
+
 One reactor batch on its own, with a plot:
 
 ```sh
@@ -139,7 +148,8 @@ The injected faults in the demo config:
 | `algae_sim/device/` | Device firmware (`core.py`: reactor bank, limits, idempotent commands, device clock) and the HTTP device service (`service.py`) |
 | `algae_sim/nutrients.py` | Nitrogen and phosphorus limitation (Droop cell quotas), off by default; illustrative, not validated |
 | `algae_sim/plate/` | A 96-well plate as a simulated instrument: wells' true contents, pipetting with error (commanded vs delivered), evaporation and the edge effect, growth in an incubator, a vertical-read OD750 plate reader (`scripts/plate_demo.py`) |
-| `algae_sim/lab/` | The robot (optional extra, PyLabRobot): a STARlet deck, recipes compiled into 8-channel steps, a preflight for tips and dead volume, commanded volumes booked by PyLabRobot and delivered ones in the plate, and a PyLabRobot plate-reader backend (`scripts/lab_demo.py`) |
+| `algae_sim/lab/` | The robot (optional extra, PyLabRobot): a STARlet deck, recipes compiled into 8-channel steps, a preflight for tips and dead volume, commanded volumes booked by PyLabRobot and delivered ones in the plate, and a PyLabRobot plate-reader backend (`scripts/lab_demo.py`), and `screen.py`: robot, incubator and reader as one device that builds each plate in one pass |
+| `algae_sim/autolab/plate.py`, `plate_campaign.py` | The plate screen as an AutoLab culture controller (wells as reactors, nutrients as setpoints, dosed nutrient as a declared resource metric, the well map in every acknowledgement) and the campaign runner (`scripts/screen_demo.py`) |
 | `algae_sim/sila/` | SiLA 2 front door (optional extra): Feature definitions in `features/`, code generated from them in `generated/` (`scripts/generate_sila.sh`), implementations in `server.py` |
 | `algae_sim/pipeline/` | Data pipeline: parse/validate, raw + clean stores, ingest endpoint, uploader, per-hold analysis |
 | `algae_sim/azure/` | Azure version (optional extra): raw batches to Blob Storage, clean rows to Data Explorer, dedupe views and KQL report |
@@ -155,6 +165,6 @@ The injected faults in the demo config:
 4. ✅ The reactor as its own device process: an HTTP device service with persisted state; AutoLab survives a crash mid-culture and resumes the hold.
 5. ✅ Data pipeline: capture → move → parse → store → analyse, locally and on Azure (Blob Storage + Data Explorer, £0 on the free tier); the cloud report matches the local one for all 45 holds ([details](docs/data-pipeline.md)).
 6. ✅ SiLA 2 server for the reactor bank over TLS, alongside the HTTP API on the same device ([details](docs/architecture.md#sila-2-front-door-roadmap-item-6)).
-7. ⏳ Microplate medium screen with a simulated liquid handler ([plan](docs/plans/liquid-handling.md)): nutrient model (illustrative; its [pre-registered check](docs/validation-nutrients.md) fails the nitrogen response), the simulated plate and the PyLabRobot robot are done; AutoLab driving the screen is next.
+7. ⏳ Microplate medium screen with a simulated liquid handler ([plan](docs/plans/liquid-handling.md)): nutrient model (illustrative; its [pre-registered check](docs/validation-nutrients.md) fails the nitrogen response), the simulated plate, the PyLabRobot robot and AutoLab driving the screen are done; a live dashboard is deferred.
 
 The code was written by AI coding agents under my direction; I designed the system, set the requirements, and reviewed and tested every change. Working agreement for contributors and AI assistants: [AGENTS.md](AGENTS.md).
